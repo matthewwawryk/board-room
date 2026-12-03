@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://hrkunsxwkmepdlpuunzu.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<title>SKUTOPIA board report</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<main id="app">
+  <div class="gate" id="gate">
+    <img class="gate-logo" src="assets/wordmark.svg" alt="SKUTOPIA">
+    <h1 id="gate-title">Opening the board report…</h1>
+    <p id="gate-text"></p>
+  </div>
+
+  <div class="room" id="room" hidden>
+    <div class="viewport" id="viewport">
+      <div class="stage" id="stage"></div>
+    </div>
+    <nav class="bar" aria-label="Slides">
+      <button class="ctl" id="btn-contents" type="button" aria-label="Contents">Contents</button>
+      <div class="pager">
+        <button class="ctl icon" id="btn-prev" type="button" aria-label="Previous slide">&larr;</button>
+        <span class="count" id="count">1 / 1</span>
+        <button class="ctl icon" id="btn-next" type="button" aria-label="Next slide">&rarr;</button>
+      </div>
+      <button class="ctl" id="btn-full" type="button" aria-label="Full screen">Full screen</button>
+    </nav>
+    <aside class="drawer" id="drawer" hidden>
+      <div class="drawer-head"><span>Contents</span><button class="ctl icon" id="btn-close" type="button" aria-label="Close contents">&times;</button></div>
+      <ol class="toc" id="toc"></ol>
+    </aside>
+  </div>
+</main>
+<script src="viewer.js"></script>
+</body>
+</html>

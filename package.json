@@ -1,0 +1,10 @@
+{
+  "name": "board-room",
+  "private": true,
+  "type": "module",
+  "description": "SKUTOPIA board room: encrypted board packs, opened by personal link.",
+  "scripts": {
+    "admin": "node admin/server.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

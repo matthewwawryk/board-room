@@ -1,0 +1,5 @@
+node_modules
+.DS_Store
+*.json.enc
+# Board packs are never committed, encrypted or not.
+SKUTOPIA board room*.json

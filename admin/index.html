@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board room admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+  :root { --ink:#1C1C1F; --ink-2:#4A5B72; --ink-3:#5A6B82; --mist:#F0F2F7; --line:#E3E9F1; --magenta:#B4198A; --pink:#F776FB; --red:#B42318; --green:#1F7A4D;
+    --font:'proxima-nova','Proxima Nova',Figtree,Arial,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font:15px/1.5 var(--font); }
+  .wrap { max-width:1080px; margin:0 auto; padding:32px 24px 96px; }
+  header { display:flex; align-items:center; gap:16px; padding-bottom:24px; border-bottom:1px solid var(--line); margin-bottom:40px; }
+  header img { height:24px; width:auto; }
+  header span { font-weight:700; color:var(--ink-3); }
+  h2 { font-size:22px; margin:0 0 4px; letter-spacing:-0.01em; }
+  .lede { color:var(--ink-2); margin:0 0 20px; max-width:70ch; }
+  section { margin-bottom:56px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  input[type=text], input[type=email] { font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:8px; min-width:220px; }
+  input:focus { outline:2px solid var(--magenta); outline-offset:1px; }
+  button { font:600 14px/1 var(--font); padding:10px 16px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; }
+  button:hover { border-color:var(--ink-3); }
+  button.primary { background:var(--pink); border-color:var(--pink); color:#000; }
+  button.small { padding:6px 10px; font-size:13px; }
+  button.danger { color:var(--red); }
+  button:disabled { opacity:.4; cursor:default; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--ink-3); padding:8px 10px; border-bottom:1px solid var(--line); }
+  td { padding:10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td.num { font-variant-numeric:tabular-nums; }
+  .muted { color:var(--ink-3); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--mist); color:var(--ink-2); }
+  .tag.off { color:var(--red); }
+  .msg { min-height:22px; margin-top:10px; color:var(--ink-2); }
+  .msg.err { color:var(--red); }
+  .drop { border:1.5px dashed var(--line); border-radius:12px; padding:24px; text-align:center; color:var(--ink-2); }
+  .drop.over { border-color:var(--pink); background:#FFF5FE; }
+  details summary { cursor:pointer; color:var(--ink-2); }
+  .slides { margin:8px 0 0; padding:0; list-style:none; columns:2; font-size:13px; }
+  .slides li { display:flex; justify-content:space-between; gap:12px; padding:2px 0; break-inside:avoid; }
+  .actions { display:flex; gap:6px; flex-wrap:wrap; }
+  label.check { display:inline-flex; gap:6px; align-items:center; color:var(--ink-2); font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/wordmark.svg" alt="SKUTOPIA"><span>Board room admin · this Mac only</span></header>
+
+  <section>
+    <h2>Publish a pack</h2>
+    <p class="lede">On the board pack’s Export tab, click “Build the board room file”, then drop the downloaded file here. It’s encrypted on this Mac before upload. Publishing the same meeting again replaces it, and links you’ve already sent keep working.</p>
+    <div class="drop" id="drop">Drop the board room file here, or <button type="button" id="pick" class="small">choose a file</button>
+      <input type="file" id="file" accept=".json,application/json" hidden></div>
+    <div class="row" style="margin-top:12px"><label class="check"><input type="checkbox" id="newkey"> New key – cuts off every link already sent for this meeting</label></div>
+    <div class="msg" id="pub-msg"></div>
+  </section>
+
+  <section>
+    <h2>People</h2>
+    <p class="lede">Each person gets their own link to each pack. Copy it or open it in your email to send. Turning someone off stops their link straight away; “New link” replaces theirs if it was forwarded.</p>
+    <form class="row" id="add">
+      <input type="text" id="name" placeholder="Name" required>
+      <input type="email" id="email" placeholder="Email" required>
+      <button class="primary" type="submit">Add person</button>
+    </form>
+    <div class="msg" id="ppl-msg"></div>
+    <table id="people"></table>
+  </section>
+
+  <section>
+    <h2>Packs and reading</h2>
+    <p class="lede">Who has opened each pack, and for how long. Time counts only while the pack is on their screen.</p>
+    <div id="packs"></div>
+  </section>
+</div>
+<script src="/admin.js"></script>
+</body>
+</html>

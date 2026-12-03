@@ -1,0 +1,253 @@
+// SKUTOPIA board room viewer.
+//
+// A link looks like  …/board-room/#p=<pack>&k=<key>&t=<token>
+//   p  which pack
+//   k  the pack's decryption key. Browsers never send the #fragment to any
+//      server, so neither GitHub nor Supabase ever sees it.
+//   t  this reader's personal token. The server checks it before handing over
+//      the encrypted file, and records the visit against them.
+// The fragment is moved into sessionStorage and wiped from the address bar, so
+// it doesn't sit on screen or in a screenshot.
+'use strict';
+
+const FN = 'https://hrkunsxwkmepdlpuunzu.supabase.co/functions/v1/room';
+const W = 1600, H = 900;
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+function gate(title, text) {
+  $('room').hidden = true;
+  $('gate').hidden = false;
+  $('gate-title').textContent = title;
+  $('gate-text').textContent = text || '';
+}
+
+function readLink() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('p') && h.get('k') && h.get('t')) {
+    const link = { p: h.get('p'), k: h.get('k'), t: h.get('t') };
+    try { sessionStorage.setItem('board-room', JSON.stringify(link)); } catch (_) {}
+    history.replaceState(null, '', location.pathname);
+    return link;
+  }
+  try { return JSON.parse(sessionStorage.getItem('board-room') || 'null'); } catch (_) { return null; }
+}
+
+function b64url(s) {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+async function call(body) {
+  const r = await fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again in a minute.');
+  return j;
+}
+
+async function decrypt(buf, keyB64) {
+  const key = await crypto.subtle.importKey('raw', b64url(keyB64), 'AES-GCM', false, ['decrypt']);
+  const bytes = new Uint8Array(buf);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+// cover, contents, then for each section a divider and its slides. The admin
+// counts slides the same way to label time spent.
+function flatten(pack) {
+  const out = [{ kind: 'cover' }, { kind: 'contents' }];
+  pack.sections.forEach((s, i) => {
+    out.push({ kind: 'divider', section: s, n: i + 1 });
+    s.slides.forEach((sl) => out.push({ kind: 'content', section: s, slide: sl }));
+  });
+  return out;
+}
+
+function mark(cls) {
+  const m = el('img', 'mark' + (cls ? ' ' + cls : ''));
+  m.src = 'assets/wordmark.svg'; m.alt = 'SKUTOPIA';
+  return m;
+}
+
+function render(item, i, total, pack, ctx) {
+  const s = el('section', 'slide ' + item.kind);
+  s.setAttribute('aria-label', 'Slide ' + (i + 1) + ' of ' + total);
+  if (item.kind === 'cover') {
+    s.append(mark());
+    s.append(el('p', 'eyebrow', 'Board report'));
+    s.append(el('h1', null, pack.period || 'Board report'));
+    s.append(el('p', 'sub', 'SKUTOPIA board meeting' + (pack.meetingLabel ? ' – ' + pack.meetingLabel : '')));
+    s.append(el('div', 'meta', 'Prepared for ' + ctx.name + '. Confidential.'));
+    s.append(el('div', 'bar-grad'));
+    return s;
+  }
+  s.append(mark());
+  if (item.kind === 'contents') {
+    s.append(el('p', 'eyebrow', 'Contents'));
+    s.append(el('h2', null, 'In this report'));
+    const ol = el('ol');
+    pack.sections.forEach((sec, k) => {
+      const li = el('li');
+      li.append(el('span', 'n', String(k + 1).padStart(2, '0')), el('span', 't', sec.label),
+        el('span', 'c', sec.slides.length + (sec.slides.length === 1 ? ' slide' : ' slides')));
+      li.addEventListener('click', () => ctx.go(ctx.dividerIndex[k]));
+      ol.append(li);
+    });
+    s.append(ol);
+  } else if (item.kind === 'divider') {
+    s.append(el('p', 'eyebrow', 'Section ' + item.n));
+    s.append(el('h2', null, item.section.label));
+    const n = item.section.slides.length;
+    s.append(el('div', 'count-line', n + (n === 1 ? ' slide' : ' slides')));
+  } else {
+    s.append(el('p', 'eyebrow', item.section.label));
+    s.append(el('h3', null, item.slide.title));
+    const body = el('div', 'body');
+    const pics = el('div', 'pics');
+    item.slide.images.forEach((im) => {
+      const img = el('img');
+      img.src = im.src; img.alt = item.slide.title;
+      // Stacked cards share the height in proportion to their own shape.
+      if (item.slide.images.length > 1) img.style.flex = (im.h / im.w) + ' 1 0';
+      else img.style.height = '100%';
+      pics.append(img);
+    });
+    body.append(pics);
+    const note = item.slide.note;
+    if (note && (note.head || (note.bullets && note.bullets.length))) {
+      const n = el('div', 'note');
+      if (note.head) n.append(el('p', 'h', note.head));
+      if (note.bullets && note.bullets.length) {
+        const ul = el('ul');
+        note.bullets.forEach((b) => ul.append(el('li', null, b)));
+        n.append(ul);
+      }
+      body.append(n);
+    }
+    s.append(body);
+  }
+  s.append(el('div', 'num', (i + 1) + ' / ' + total));
+  return s;
+}
+
+// Time on each slide, counted only while the page is on screen.
+function tracker(link, visit) {
+  let slide = 0, since = document.visibilityState === 'visible' ? Date.now() : 0;
+  const flush = (keepalive) => {
+    if (!since) return;
+    const secs = Math.round((Date.now() - since) / 1000);
+    since = document.visibilityState === 'visible' ? Date.now() : 0;
+    if (secs < 1) return;
+    fetch(FN, { method: 'POST', keepalive: !!keepalive, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'time', token: link.t, visit, slide, seconds: Math.min(secs, 600) }) }).catch(() => {});
+  };
+  setInterval(() => flush(false), 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush(true);
+    else since = Date.now();
+  });
+  addEventListener('pagehide', () => flush(true));
+  return (next) => { flush(false); slide = next; };
+}
+
+async function main() {
+  const link = readLink();
+  if (!link) return gate('This page needs your personal link', 'Open the link you were sent by email. If you can’t find it, ask the person who sent it for a new one.');
+  if (!window.crypto || !crypto.subtle) return gate('This browser can’t open the report', 'Try a current version of Safari, Chrome or Edge.');
+
+  let opened, pack;
+  try {
+    opened = await call({ op: 'open', token: link.t, pack: link.p });
+    const r = await fetch(opened.url);
+    if (!r.ok) throw new Error('The report could not be downloaded. Try again in a minute.');
+    pack = await decrypt(await r.arrayBuffer(), link.k);
+  } catch (e) {
+    const msg = e && e.name === 'OperationError'
+      ? 'The link is incomplete or out of date. Ask the person who sent it for a new one.'
+      : (e && e.message) || 'Something went wrong.';
+    return gate('The report didn’t open', msg);
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(pack.meeting || '')) {
+    pack.meetingLabel = new Date(pack.meeting + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  document.title = (pack.period ? pack.period + ' – ' : '') + 'SKUTOPIA board report';
+  const items = flatten(pack);
+  const total = items.length;
+  const dividerIndex = [];
+  items.forEach((it, i) => { if (it.kind === 'divider') dividerIndex.push(i); });
+  const onSlide = tracker(link, opened.visit);
+
+  let cur = 0;
+  const stage = $('stage');
+  const ctx = { name: opened.name, dividerIndex, go: (i) => go(i) };
+  const nodes = items.map((it, i) => render(it, i, total, pack, ctx));
+
+  function fit() {
+    const vp = $('viewport').getBoundingClientRect();
+    const pad = vp.width < 700 ? 8 : 32;
+    const k = Math.min((vp.width - pad * 2) / W, (vp.height - pad * 2) / H);
+    stage.style.transform = 'scale(' + k + ') translate(-50%, -50%)';
+  }
+  function go(i) {
+    i = Math.max(0, Math.min(total - 1, i));
+    if (i === cur && stage.firstChild) return;
+    cur = i;
+    stage.replaceChildren(nodes[i]);
+    $('count').textContent = (i + 1) + ' / ' + total;
+    $('btn-prev').disabled = i === 0;
+    $('btn-next').disabled = i === total - 1;
+    document.querySelectorAll('#toc a').forEach((a) => a.setAttribute('aria-current', String(Number(a.dataset.i) === i)));
+    onSlide(i);
+  }
+
+  // Contents drawer
+  const toc = $('toc');
+  items.forEach((it, i) => {
+    if (it.kind === 'divider') toc.append(el('li', 'sec', it.section.label));
+    if (it.kind !== 'content') return;
+    const li = el('li'); const a = el('a', null, it.slide.title);
+    a.dataset.i = i; a.tabIndex = 0;
+    a.addEventListener('click', () => { go(i); $('drawer').hidden = true; });
+    a.addEventListener('keydown', (e) => { if (e.key === 'Enter') a.click(); });
+    li.append(a); toc.append(li);
+  });
+
+  $('btn-prev').addEventListener('click', () => go(cur - 1));
+  $('btn-next').addEventListener('click', () => go(cur + 1));
+  $('btn-contents').addEventListener('click', () => { $('drawer').hidden = !$('drawer').hidden; });
+  $('btn-close').addEventListener('click', () => { $('drawer').hidden = true; });
+  $('btn-full').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(cur + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(total - 1);
+    else if (e.key === 'Escape') $('drawer').hidden = true;
+  });
+  let x0 = null;
+  $('viewport').addEventListener('touchstart', (e) => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  $('viewport').addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) go(cur + (dx < 0 ? 1 : -1));
+  });
+  addEventListener('resize', fit);
+
+  $('gate').hidden = true;
+  $('room').hidden = false;
+  fit();
+  cur = -1;
+  go(0);
+}
+
+main();
