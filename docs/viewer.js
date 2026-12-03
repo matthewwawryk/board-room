@@ -69,44 +69,58 @@ function flatten(pack) {
   return out;
 }
 
-function mark(cls) {
-  const m = el('img', 'mark' + (cls ? ' ' + cls : ''));
-  m.src = 'assets/wordmark.svg'; m.alt = 'SKUTOPIA';
-  return m;
+function chrome(onFootage) {
+  const c = el('div', 'chrome');
+  const m = el('img');
+  m.src = onFootage ? 'assets/wordmark-invert.svg' : 'assets/wordmark.svg'; m.alt = 'SKUTOPIA';
+  c.append(m, el('span', null, 'Board report · Strictly confidential'));
+  return c;
 }
 
+function eyebrow(text) { return el('p', 'eyebrow', text); }
+
 function render(item, i, total, pack, ctx) {
-  const s = el('section', 'slide ' + item.kind);
+  const footage = item.kind === 'cover' || item.kind === 'divider';
+  const s = el('section', 'slide ' + item.kind + (footage ? ' on-footage' : ''));
   s.setAttribute('aria-label', 'Slide ' + (i + 1) + ' of ' + total);
+  s.append(chrome(footage));
   if (item.kind === 'cover') {
-    s.append(mark());
-    s.append(el('p', 'eyebrow', 'Board report'));
-    s.append(el('h1', null, pack.period || 'Board report'));
-    s.append(el('p', 'sub', 'SKUTOPIA board meeting' + (pack.meetingLabel ? ' – ' + pack.meetingLabel : '')));
-    s.append(el('div', 'meta', 'Prepared for ' + ctx.name + '. Confidential.'));
-    s.append(el('div', 'bar-grad'));
+    const h = el('h1', null, 'Board report');
+    if (pack.period) { h.append(el('br'), el('span', 'gw', pack.period)); }
+    s.append(h);
+    s.append(el('p', 'lede', 'SKUTOPIA board meeting' + (pack.meetingLabel ? ', ' + pack.meetingLabel : '') + '.'));
+    const facts = el('div', 'facts');
+    const fact = (b, t) => { const d = el('div'); const w = el('div'); w.append(el('b', null, b), el('span', null, t)); d.append(w); facts.append(d); };
+    const nSec = pack.sections.length;
+    const nSlides = pack.sections.reduce((a, x) => a + x.slides.length, 0);
+    fact(pack.meetingLabel || 'Board meeting', 'Meeting');
+    fact(nSec + (nSec === 1 ? ' section' : ' sections'), nSlides + (nSlides === 1 ? ' slide' : ' slides') + ' in this report');
+    fact(ctx.name, 'Prepared for');
+    fact('Confidential', 'Your personal link. Please don’t forward it.');
+    s.append(facts, el('div', 'strip'));
     return s;
   }
-  s.append(mark());
   if (item.kind === 'contents') {
-    s.append(el('p', 'eyebrow', 'Contents'));
-    s.append(el('h2', null, 'In this report'));
+    s.append(eyebrow('Contents'));
+    const h = el('h2', null, 'In this ');
+    h.append(el('span', 'gw', 'report.'));
+    s.append(h);
     const ol = el('ol');
     pack.sections.forEach((sec, k) => {
       const li = el('li');
-      li.append(el('span', 'n', String(k + 1).padStart(2, '0')), el('span', 't', sec.label),
+      li.append(el('span', 'n', String(k + 1)), el('span', 't', sec.label),
         el('span', 'c', sec.slides.length + (sec.slides.length === 1 ? ' slide' : ' slides')));
       li.addEventListener('click', () => ctx.go(ctx.dividerIndex[k]));
       ol.append(li);
     });
     s.append(ol);
   } else if (item.kind === 'divider') {
-    s.append(el('p', 'eyebrow', 'Section ' + item.n));
+    s.append(eyebrow('Section ' + item.n + ' of ' + pack.sections.length));
     s.append(el('h2', null, item.section.label));
     const n = item.section.slides.length;
-    s.append(el('div', 'count-line', n + (n === 1 ? ' slide' : ' slides')));
+    s.append(el('p', 'lede', n + (n === 1 ? ' slide' : ' slides')));
   } else {
-    s.append(el('p', 'eyebrow', item.section.label));
+    s.append(eyebrow(item.section.label));
     s.append(el('h3', null, item.slide.title));
     const body = el('div', 'body');
     const pics = el('div', 'pics');
@@ -122,6 +136,7 @@ function render(item, i, total, pack, ctx) {
     const note = item.slide.note;
     if (note && (note.head || (note.bullets && note.bullets.length))) {
       const n = el('div', 'note');
+      n.append(el('span', 'tag', 'Commentary'));
       if (note.head) n.append(el('p', 'h', note.head));
       if (note.bullets && note.bullets.length) {
         const ul = el('ul');
@@ -132,7 +147,6 @@ function render(item, i, total, pack, ctx) {
     }
     s.append(body);
   }
-  s.append(el('div', 'num', (i + 1) + ' / ' + total));
   return s;
 }
 
@@ -203,6 +217,8 @@ async function main() {
     $('count').textContent = (i + 1) + ' / ' + total;
     $('btn-prev').disabled = i === 0;
     $('btn-next').disabled = i === total - 1;
+    $('btn-next').textContent = i === 0 ? 'Start →' : 'Next →';
+    $('progress').style.width = ((i + 1) / total * 100) + '%';
     document.querySelectorAll('#toc a').forEach((a) => a.setAttribute('aria-current', String(Number(a.dataset.i) === i)));
     onSlide(i);
   }
