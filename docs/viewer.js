@@ -123,6 +123,16 @@ function render(item, i, total, pack, ctx) {
     s.append(eyebrow(item.section.label));
     s.append(el('h3', null, item.slide.title));
     const body = el('div', 'body');
+    // A slide that carries its numbers is drawn here, in the board room's own
+    // look. Anything else, or a view this copy can't draw, shows the photograph.
+    let view = null;
+    if (item.slide.view && window.BoardCharts) {
+      try { view = window.BoardCharts.renderView(item.slide.view); } catch (e) { view = null; }
+    }
+    if (view) {
+      body.append(view);
+      s.__draw = view.__draw;
+    }
     const pics = el('div', 'pics');
     item.slide.images.forEach((im) => {
       const img = el('img', 'zoomable');
@@ -138,7 +148,7 @@ function render(item, i, total, pack, ctx) {
       pics.append(img);
     });
     pics.append(el('span', 'zoom-hint', 'Click a chart to enlarge'));
-    body.append(pics);
+    if (!view) body.append(pics);
     const note = item.slide.note;
     if (note && (note.head || (note.bullets && note.bullets.length))) {
       const n = el('div', 'note');
@@ -266,6 +276,8 @@ async function main() {
     if (i === cur && stage.firstChild) return;
     cur = i;
     stage.replaceChildren(nodes[i]);
+    // Charts measure the room they have, so they are drawn once on screen.
+    if (nodes[i].__draw) { try { nodes[i].__draw(); } catch (_) {} nodes[i].__draw = null; }
     $('count').textContent = (i + 1) + ' / ' + total;
     $('btn-prev').disabled = i === 0;
     $('btn-next').disabled = i === total - 1;
