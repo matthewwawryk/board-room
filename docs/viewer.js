@@ -161,6 +161,8 @@ function render(item, i, total, pack, ctx) {
 // around, centred on the point clicked.
 function zoomer() {
   const box = $('zoom'), scroller = $('zoom-scroll'), img = $('zoom-img'), mode = $('zoom-mode');
+  // A cached copy of an older page has no zoom box: carry on without zoom.
+  if (!box) return { open() {}, close() {}, isOpen: () => false };
   let actual = false, back = null;
   const natural = () => Math.round(img.naturalWidth / Math.max(1, window.devicePixelRatio || 1));
   // Actual size only helps when it is bigger than the fitted picture.
