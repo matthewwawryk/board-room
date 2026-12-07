@@ -35,6 +35,14 @@
       </div>
     </nav>
     <div class="progress" id="progress"></div>
+    <div class="zoom" id="zoom" hidden role="dialog" aria-modal="true" aria-labelledby="zoom-title">
+      <div class="zoom-head">
+        <span class="zoom-title" id="zoom-title"></span>
+        <button class="ctl" id="zoom-mode" type="button">Actual size</button>
+        <button class="ctl icon" id="zoom-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div class="zoom-scroll" id="zoom-scroll"><img id="zoom-img" alt=""></div>
+    </div>
     <aside class="drawer" id="drawer" hidden>
       <div class="drawer-head"><span>Contents</span><button class="ctl icon" id="btn-close" type="button" aria-label="Close contents">&times;</button></div>
       <ol class="toc" id="toc"></ol>

@@ -125,13 +125,19 @@ function render(item, i, total, pack, ctx) {
     const body = el('div', 'body');
     const pics = el('div', 'pics');
     item.slide.images.forEach((im) => {
-      const img = el('img');
+      const img = el('img', 'zoomable');
       img.src = im.src; img.alt = item.slide.title;
+      // Dense cards are small at slide scale: a click opens them full screen.
+      img.tabIndex = 0; img.setAttribute('role', 'button');
+      img.setAttribute('aria-label', 'Enlarge ' + item.slide.title);
+      img.addEventListener('click', () => ctx.zoom(im, item.slide.title));
+      img.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); ctx.zoom(im, item.slide.title); } });
       // Stacked cards share the height in proportion to their own shape.
       if (item.slide.images.length > 1) img.style.flex = (im.h / im.w) + ' 1 0';
       else img.style.height = '100%';
       pics.append(img);
     });
+    pics.append(el('span', 'zoom-hint', 'Click a chart to enlarge'));
     body.append(pics);
     const note = item.slide.note;
     if (note && (note.head || (note.bullets && note.bullets.length))) {
@@ -148,6 +154,49 @@ function render(item, i, total, pack, ctx) {
     s.append(body);
   }
   return s;
+}
+
+// Full-screen view of one card. Opens fitted to the screen; "Actual size"
+// (or a click on the picture) shows it at the size it was captured, to scroll
+// around, centred on the point clicked.
+function zoomer() {
+  const box = $('zoom'), scroller = $('zoom-scroll'), img = $('zoom-img'), mode = $('zoom-mode');
+  let actual = false, back = null;
+  const natural = () => Math.round(img.naturalWidth / Math.max(1, window.devicePixelRatio || 1));
+  // Actual size only helps when it is bigger than the fitted picture.
+  const fittedWidth = () => img.getBoundingClientRect().width;
+  function set(on, at) {
+    const fx = at ? (at.clientX - img.getBoundingClientRect().left) / img.getBoundingClientRect().width : 0.5;
+    const fy = at ? (at.clientY - img.getBoundingClientRect().top) / img.getBoundingClientRect().height : 0;
+    actual = on;
+    box.classList.toggle('actual', on);
+    img.style.width = on ? Math.max(natural(), scroller.clientWidth) + 'px' : '';
+    mode.textContent = on ? 'Fit to screen' : 'Actual size';
+    if (on) {
+      scroller.scrollLeft = fx * img.offsetWidth - scroller.clientWidth / 2;
+      scroller.scrollTop = fy * img.offsetHeight - scroller.clientHeight / 2;
+    } else { scroller.scrollTop = 0; scroller.scrollLeft = 0; }
+  }
+  function open(im, title) {
+    back = document.activeElement;
+    $('zoom-title').textContent = title;
+    img.alt = title; img.src = im.src;
+    box.hidden = false;
+    set(false);
+    mode.hidden = false;
+    const check = () => { mode.hidden = natural() <= fittedWidth() * 1.05; };
+    if (img.complete) check(); else img.onload = check;
+    $('zoom-close').focus();
+  }
+  function close() {
+    box.hidden = true; img.removeAttribute('src');
+    if (back && back.focus) back.focus();
+  }
+  mode.addEventListener('click', () => set(!actual));
+  img.addEventListener('click', (e) => { if (!mode.hidden) set(!actual, e); });
+  $('zoom-close').addEventListener('click', close);
+  box.addEventListener('click', (e) => { if (e.target === scroller) close(); });
+  return { open, close, isOpen: () => !box.hidden };
 }
 
 // Time on each slide, counted only while the page is on screen.
@@ -200,7 +249,8 @@ async function main() {
 
   let cur = 0;
   const stage = $('stage');
-  const ctx = { name: opened.name, dividerIndex, go: (i) => go(i) };
+  const ctx = { name: opened.name, dividerIndex, go: (i) => go(i), zoom: (im, title) => zoom.open(im, title) };
+  const zoom = zoomer();
   const nodes = items.map((it, i) => render(it, i, total, pack, ctx));
 
   function fit() {
@@ -244,6 +294,7 @@ async function main() {
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
   });
   addEventListener('keydown', (e) => {
+    if (zoom.isOpen()) { if (e.key === 'Escape') zoom.close(); return; }
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(cur + 1); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
     else if (e.key === 'Home') go(0);
