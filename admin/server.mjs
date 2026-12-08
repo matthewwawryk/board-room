@@ -72,8 +72,8 @@ export async function publish(raw, { newKey = false } = {}) {
   return { id, bytes: body.length, slides: c.packs[id].titles.length, keptKey: !!(prior && !newKey) };
 }
 
-function linkFor(c, packIdV, memberId) {
-  const k = c.packs?.[packIdV]?.key, t = c.members?.[memberId];
+function linkFor(c, packIdV, memberId, team) {
+  const k = c.packs?.[packIdV]?.key, t = team ? c.teams?.[team] : c.members?.[memberId];
   if (!k || !t) return null;
   return `${c.viewerUrl}#p=${encodeURIComponent(packIdV)}&k=${k}&t=${t}`;
 }
@@ -90,6 +90,13 @@ async function state() {
     m.hasToken = !!c.members?.[m.id];
     m.links = Object.fromEntries(s.packs.map((p) => [p.id, linkFor(c, p.id, m.id)]));
   }
+  // One shared link per team (Board, Internal); it needs email codes to open.
+  s.teamLinks = ['Board', 'Internal'].map((team) => {
+    const row = (s.teams || []).find((t) => t.team === team);
+    return { team, made: !!row, active: row ? row.active : false, onMac: !!c.teams?.[team],
+      members: s.members.filter((m) => m.team === team && m.active).length,
+      links: Object.fromEntries(s.packs.map((p) => [p.id, linkFor(c, p.id, null, team)])) };
+  });
   return s;
 }
 
@@ -103,7 +110,7 @@ const routes = {
   'GET /api/state': () => state(),
   'POST /api/members': async (b) => {
     const token = newToken();
-    const { id } = await room('add_member', { name: b.name, email: b.email, token_hash: sha256(token) });
+    const { id } = await room('add_member', { name: b.name, email: b.email, team: b.team, token_hash: sha256(token) });
     const c = load(); c.members ||= {}; c.members[id] = token; save(c);
     return { id };
   },
@@ -119,6 +126,15 @@ const routes = {
     const c = load(); if (c.members) delete c.members[b.id]; save(c);
     return { ok: true };
   },
+  'POST /api/members/team': (b) => room('set_member', { id: b.id, team: b.team }),
+  'POST /api/teams/new-link': async (b) => {
+    if (b.team !== 'Board' && b.team !== 'Internal') throw new Error('bad team');
+    const token = newToken();
+    await room('team_link', { team: b.team, token_hash: sha256(token), active: true });
+    const c = load(); c.teams ||= {}; c.teams[b.team] = token; save(c);
+    return { ok: true };
+  },
+  'POST /api/teams/active': (b) => room('team_link', { team: b.team, active: !!b.active }),
   'POST /api/packs/active': (b) => room('set_pack', { id: b.id, active: !!b.active }),
 };
 

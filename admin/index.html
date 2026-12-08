@@ -63,10 +63,19 @@
     <form class="row" id="add">
       <input type="text" id="name" placeholder="Name" required>
       <input type="email" id="email" placeholder="Email" required>
+      <select id="team"><option>Board</option><option>Internal</option></select>
       <button class="primary" type="submit">Add person</button>
     </form>
     <div class="msg" id="ppl-msg"></div>
     <table id="people"></table>
+  </section>
+
+  <section>
+    <h2>Shared links</h2>
+    <p class="muted">One link per team. It opens only for people on the list in that team, after they enter a code sent to their email. Turning a person off stops them straight away; turning the link off stops everyone in the team.</p>
+    <div class="msg" id="codes-msg"></div>
+    <table id="teams"></table>
+    <div class="msg" id="team-msg"></div>
   </section>
 
   <section>

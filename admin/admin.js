@@ -29,9 +29,10 @@ function draw() {
   const t = $('people');
   if (!S.members.length) { t.innerHTML = '<tr><td class="muted">No one yet.</td></tr>'; }
   else {
-    t.innerHTML = '<tr><th>Name</th><th>Email</th><th>Links</th><th></th></tr>' + S.members.map((m) => `
+    t.innerHTML = '<tr><th>Name</th><th>Email</th><th>Team</th><th>Own links</th><th></th></tr>' + S.members.map((m) => `
       <tr><td><strong>${esc(m.name)}</strong> ${m.active ? '' : '<span class="tag off">Off</span>'}</td>
       <td>${esc(m.email)}</td>
+      <td><button class="small" data-team="${esc(m.id)}|${m.team === 'Board' ? 'Internal' : 'Board'}" title="Switch team">${esc(m.team)}</button></td>
       <td>${!m.hasToken ? '<span class="muted">Link not on this Mac – use New link</span>' : !packs.length ? '<span class="muted">Publish a pack first</span>' :
         packs.map((p) => `<div class="row" style="gap:6px;margin-bottom:4px"><span class="muted" style="min-width:110px">${esc(packName(p))}</span>
           <button class="small" data-copy="${esc(m.id)}|${esc(p.id)}" ${m.links[p.id] ? '' : 'disabled'}>Copy link</button>
@@ -41,6 +42,19 @@ function draw() {
         <button class="small" data-newlink="${esc(m.id)}">New link</button>
         <button class="small danger" data-remove="${esc(m.id)}">Remove</button></div></td></tr>`).join('');
   }
+  // Shared links
+  $('codes-msg').textContent = S.codesOn ? 'Email codes are on: every link asks for a code the first time on each device (then 30 days).'
+    : 'Email codes are off, so shared links don’t open yet and personal links open without a code. They switch on once the mail key is set.';
+  $('codes-msg').className = 'msg' + (S.codesOn ? '' : ' err');
+  $('teams').innerHTML = '<tr><th>Team</th><th>People</th><th>Link</th><th></th></tr>' + S.teamLinks.map((tl) => `
+    <tr><td><strong>${esc(tl.team)}</strong> ${tl.made && !tl.active ? '<span class="tag off">Off</span>' : ''}</td>
+    <td class="num">${tl.members}</td>
+    <td>${!tl.made || !tl.onMac ? '<span class="muted">No link yet – use Make link</span>' : !packs.length ? '<span class="muted">Publish a pack first</span>' :
+      packs.map((p) => `<div class="row" style="gap:6px;margin-bottom:4px"><span class="muted" style="min-width:110px">${esc(packName(p))}</span>
+        <button class="small" data-tcopy="${esc(tl.team)}|${esc(p.id)}" ${tl.links[p.id] ? '' : 'disabled'}>Copy link</button></div>`).join('')}</td>
+    <td><div class="actions">
+      ${tl.made ? `<button class="small" data-tactive="${esc(tl.team)}|${tl.active ? 0 : 1}">${tl.active ? 'Turn off' : 'Turn on'}</button>` : ''}
+      <button class="small" data-tnew="${esc(tl.team)}">${tl.made ? 'New link' : 'Make link'}</button></div></td></tr>`).join('');
   // Packs and reading
   const byVisit = {};
   for (const x of S.times) (byVisit[x.visit_id] ||= []).push(x);
@@ -79,6 +93,21 @@ document.addEventListener('click', async (e) => {
       const subj = 'SKUTOPIA board report – ' + packName(p);
       const body = `Hi ${first},\n\nHere’s the board report for ${packName(p)}:\n\n${m.links[pid]}\n\nThe link is personal to you, so please don’t forward it.\n\nThanks,\nMatt`;
       location.href = 'mailto:' + encodeURIComponent(m.email) + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
+    } else if (b.dataset.tcopy) {
+      const [team, p] = b.dataset.tcopy.split('|');
+      await navigator.clipboard.writeText(S.teamLinks.find((x) => x.team === team).links[p]);
+      b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500);
+    } else if (b.dataset.tnew) {
+      const tl = S.teamLinks.find((x) => x.team === b.dataset.tnew);
+      if (tl.made && !confirm('Replace the ' + tl.team + ' link? The one already sent stops working.')) return;
+      await api('/api/teams/new-link', { team: tl.team }); await refresh();
+      say('team-msg', tl.team + ' link ready. Copy it below.');
+    } else if (b.dataset.tactive) {
+      const [team, on] = b.dataset.tactive.split('|');
+      await api('/api/teams/active', { team, active: on === '1' }); await refresh();
+    } else if (b.dataset.team) {
+      const [id, team] = b.dataset.team.split('|');
+      await api('/api/members/team', { id, team }); await refresh();
     } else if (b.dataset.active) {
       const [id, on] = b.dataset.active.split('|');
       await api('/api/members/active', { id, active: on === '1' }); await refresh();
@@ -99,7 +128,7 @@ document.addEventListener('click', async (e) => {
 $('add').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
-    await api('/api/members', { name: $('name').value, email: $('email').value });
+    await api('/api/members', { name: $('name').value, email: $('email').value, team: $('team').value });
     $('name').value = ''; $('email').value = '';
     say('ppl-msg', 'Added.'); await refresh();
   } catch (err) { say('ppl-msg', err.message, true); }

@@ -45,6 +45,15 @@ h1, h2, h3 { text-wrap: balance; }
 .gate-logo { height: 24px; width: auto; display: block; margin-bottom: 64px; }
 .gate h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 16px; }
 .gate p { font-size: 16px; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.gate-form { margin-top: 8px; }
+.gate-step { display: flex; flex-direction: column; gap: 12px; max-width: 360px; margin-top: 8px; }
+.gate-step[hidden] { display: none; }
+.gate-form input { font: inherit; font-size: 17px; padding: 12px 14px; border: 1.5px solid #d9d6e8; border-radius: 10px; }
+.gate-form input:focus { outline: none; border-color: #B57BEE; }
+.gate-btn { font: inherit; font-size: 16px; font-weight: 700; padding: 12px 18px; border: 0; border-radius: 999px; background: #E04BE6; color: #fff; cursor: pointer; }
+.gate-btn:disabled { opacity: .6; cursor: default; }
+.gate-link { font: inherit; font-size: 14px; background: none; border: 0; color: #6B3FC4; text-decoration: underline; cursor: pointer; align-self: flex-start; padding: 0; }
+.gate-err { color: #B4198A !important; font-size: 14px !important; min-height: 1em; }
 
 /* ── The room ── */
 .room { position: fixed; inset: 0; display: flex; flex-direction: column; }

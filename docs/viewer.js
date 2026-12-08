@@ -4,8 +4,10 @@
 //   p  which pack
 //   k  the pack's decryption key. Browsers never send the #fragment to any
 //      server, so neither GitHub nor Supabase ever sees it.
-//   t  this reader's personal token. The server checks it before handing over
-//      the encrypted file, and records the visit against them.
+//   t  a reader's personal token, or a team link (Board / Internal). The server
+//      checks it before handing over the encrypted file. With email codes on,
+//      the reader also proves their email once per device (30 days), and the
+//      visit is recorded against them.
 // The fragment is moved into sessionStorage and wiped from the address bar, so
 // it doesn't sit on screen or in a screenshot.
 'use strict';
@@ -47,8 +49,64 @@ function b64url(s) {
 async function call(body) {
   const r = await fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again in a minute.');
+  if (!r.ok) { const e = new Error(j.error || 'Something went wrong. Try again in a minute.'); e.data = j; e.status = r.status; throw e; }
   return j;
+}
+
+// This device's pass, once the reader has entered an emailed code (30 days).
+const SKEY = 'board-room-session';
+const getSession = () => { try { return localStorage.getItem(SKEY) || ''; } catch (_) { return ''; } };
+const setSession = (v) => { try { v ? localStorage.setItem(SKEY, v) : localStorage.removeItem(SKEY); } catch (_) {} };
+
+// Ask for the emailed code. Resolves once the server has given this device a session.
+function askCode(link, need) {
+  return new Promise((resolve) => {
+    $('room').hidden = true; $('gate').hidden = false;
+    $('gate-title').textContent = 'Check it’s you';
+    const box = $('gate-form'); box.hidden = false; box.replaceChildren();
+    const intro = el('p', null, need.shared ? 'Enter your email address and we’ll send you a code.' : 'We’ll email a code to ' + need.hint + '.');
+    $('gate-text').textContent = '';
+    const err = el('p', 'gate-err');
+    const email = el('input'); email.type = 'email'; email.placeholder = 'Your email address'; email.autocomplete = 'email';
+    const code = el('input'); code.inputMode = 'numeric'; code.autocomplete = 'one-time-code'; code.placeholder = '6-digit code'; code.maxLength = 6;
+    const send = el('button', 'gate-btn', 'Send code'); send.type = 'button';
+    const open = el('button', 'gate-btn', 'Open the report'); open.type = 'button';
+    const again = el('button', 'gate-link', 'Send a new code'); again.type = 'button';
+    const step1 = el('div', 'gate-step'), step2 = el('div', 'gate-step');
+    const sentMsg = el('p');
+    if (need.shared) step1.append(email);
+    step1.append(send);
+    step2.append(sentMsg, code, open, again);
+    step2.hidden = true;
+    box.append(intro, step1, step2, err);
+    const busy = (b, on) => { b.disabled = on; };
+    async function doSend() {
+      err.textContent = ''; busy(send, true); busy(again, true);
+      try {
+        await call({ op: 'send', token: link.t, pack: link.p, email: email.value });
+        sentMsg.textContent = need.shared
+          ? 'If ' + email.value.trim() + ' is on the list, a code is on its way. It works for 10 minutes.'
+          : 'A code is on its way to ' + need.hint + '. It works for 10 minutes.';
+        step1.hidden = true; step2.hidden = false; code.value = ''; code.focus();
+      } catch (e) { err.textContent = e.message; }
+      busy(send, false); busy(again, false);
+    }
+    async function doOpen() {
+      err.textContent = ''; busy(open, true);
+      try {
+        const r = await call({ op: 'verify', token: link.t, pack: link.p, email: email.value, code: code.value.trim() });
+        setSession(r.session); box.hidden = true; box.replaceChildren();
+        $('gate-title').textContent = 'Opening the board report…';
+        resolve(r.session);
+      } catch (e) { err.textContent = e.message; busy(open, false); }
+    }
+    send.addEventListener('click', doSend);
+    again.addEventListener('click', doSend);
+    open.addEventListener('click', doOpen);
+    email.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSend(); });
+    code.addEventListener('keydown', (e) => { if (e.key === 'Enter') doOpen(); });
+    (need.shared ? email : send).focus();
+  });
 }
 
 async function decrypt(buf, keyB64) {
@@ -213,7 +271,7 @@ function tracker(link, visit) {
     since = document.visibilityState === 'visible' ? Date.now() : 0;
     if (secs < 1) return;
     fetch(FN, { method: 'POST', keepalive: !!keepalive, headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ op: 'time', token: link.t, visit, slide, seconds: Math.min(secs, 600) }) }).catch(() => {});
+      body: JSON.stringify({ op: 'time', token: link.t, session: getSession(), visit, slide, seconds: Math.min(secs, 600) }) }).catch(() => {});
   };
   setInterval(() => flush(false), 15000);
   document.addEventListener('visibilitychange', () => {
@@ -231,7 +289,14 @@ async function main() {
 
   let opened, pack;
   try {
-    opened = await call({ op: 'open', token: link.t, pack: link.p });
+    for (let tries = 0; ; tries++) {
+      try { opened = await call({ op: 'open', token: link.t, pack: link.p, session: getSession() }); break; }
+      catch (e) {
+        if (!(e.status === 401 && e.data && e.data.need === 'code') || tries > 2) throw e;
+        setSession('');
+        link.s = await askCode(link, e.data);
+      }
+    }
     const r = await fetch(opened.url);
     if (!r.ok) throw new Error('The report could not be downloaded. Try again in a minute.');
     pack = await decrypt(await r.arrayBuffer(), link.k);

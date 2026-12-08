@@ -11,6 +11,12 @@ This repo holds code only. It never holds a board pack, a key or a link.
 - **Each person has their own link.** The link also carries a personal token. Supabase stores only its hash, checks it before handing over the encrypted file, and records the visit. Turn someone off, or give them a new link, from the admin.
 - **Secrets live only on the Mac**, in `~/.board-room/config.json` (mode 600): the admin secret, every pack key and every personal token. Back this file up somewhere private – lose it and you'd need to republish packs and resend links.
 
+## Email codes and team links
+
+- **Email codes.** When the `room` function has a `RESEND_API_KEY` secret (and `MAIL_FROM`, e.g. `SKUTOPIA Board <board@your-domain>`), every link asks for a 6-digit code emailed to the reader, once per device. The code lasts 10 minutes and allows five tries, and at most five codes can be sent an hour. A device that passes stays signed in for 30 days. Turning someone off, or giving them a new link, signs out their devices.
+- **Team links.** Each person is in a team (Board or Internal). **Shared links** in the admin makes one link per team; it opens for any active person in that team after they enter their email and the code. Reading is still recorded per person. Team links only work while email codes are on.
+- With no mail key, codes are off: personal links open as before and team links don't open.
+
 ## Monthly use
 
 1. In the board pack (`/board` in finance-fy27forecast), go to **Export slides** → **Build the board room file**. A `.json` file downloads.
