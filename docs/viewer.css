@@ -267,6 +267,7 @@ h1, h2, h3 { text-wrap: balance; }
 .v-bridge { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .v-brow { display: grid; grid-template-columns: 138px 70px 1fr; align-items: center; gap: 10px; height: 36px; font-size: 14px; }
 .v-brow.anchor { font-weight: 800; }
+.v-bridge.wide .v-brow { grid-template-columns: 300px 80px 1fr; height: 32px; font-size: 15px; }
 .v-blab { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v-brow:not(.anchor) .v-blab { color: var(--ink-2); }
 .v-bval { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -283,6 +284,7 @@ h1, h2, h3 { text-wrap: balance; }
 .v-table th, .v-table td { padding: 5px 10px; }
 .v-table thead th { font-size: 13px; font-weight: 800; color: var(--ink-3); text-align: right; border-bottom: 2px solid var(--ink); }
 .v-table thead th:first-child { width: 42%; }
+.v-table.nowrap td.txt { white-space: nowrap; }
 .v-table th.lab { text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v-table tr.ind th.lab { font-weight: 500; color: var(--ink-2); padding-left: 26px; }
 .v-table tr.b:not(.total) { border-top: 1px solid var(--hair); }

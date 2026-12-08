@@ -299,7 +299,7 @@ function chart(b, opts) {
 
 // A horizontal walk from plan to actual: anchors from zero, steps floating.
 function bridge(b) {
-  const wrap = E('div', 'v-bridge');
+  const wrap = E('div', 'v-bridge' + (b.wide ? ' wide' : ''));
   if (b.title) wrap.append(E('div', 'v-sub', b.title));
   const rows = [Object.assign({ anchor: true }, b.start)].concat(b.steps, [Object.assign({ anchor: true }, b.end)]);
   let run = 0;
@@ -328,7 +328,7 @@ function bridge(b) {
 }
 
 function table(b) {
-  const t = E('table', 'v-table');
+  const t = E('table', 'v-table' + (b.nowrap ? ' nowrap' : ''));
   const head = E('tr');
   head.append(E('th'));
   if (b.labelHead) head.firstChild.textContent = b.labelHead;
