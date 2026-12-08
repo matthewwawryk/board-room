@@ -622,11 +622,13 @@ function lanes(b) {
   b.items.forEach((ln) => {
     const col = E('div', 'v-lane ' + (ln.tone || ''));
     const head = E('div', 'v-lane-h');
-    // A lane may carry its own big figure (highlights) instead of a count.
+    // A lane may carry its own big figure (highlights): it gets a line of its
+    // own under the heading instead of a count squeezed in beside it.
     head.append(E('span', 'pill', ln.head));
     if (ln.sub) head.append(E('span', 's', ln.sub));
-    head.append(E('b', null, ln.big != null ? String(ln.big) : String(ln.items.length)));
+    if (ln.big == null) head.append(E('b', null, String(ln.items.length)));
     col.append(head);
+    if (ln.big != null) col.append(E('div', 'v-lane-big', String(ln.big)));
     const ul = E('ul');
     ln.items.forEach((it) => {
       const li = E('li');
@@ -641,7 +643,7 @@ function lanes(b) {
   });
   wrap.__draw = () => {
     for (const k of [1, 0.94, 0.88, 0.82, 0.76, 0.7]) {
-      wrap.style.fontSize = (16 * k) + 'px';
+      wrap.style.fontSize = ((b.size || 16) * k) + 'px';
       if (wrap.scrollHeight <= wrap.clientHeight + 1) break;
     }
   };
