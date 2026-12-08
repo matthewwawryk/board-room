@@ -89,15 +89,8 @@ function render(item, i, total, pack, ctx) {
     if (pack.period) { h.append(el('br'), el('span', 'gw', pack.period)); }
     s.append(h);
     s.append(el('p', 'lede', 'SKUTOPIA board meeting' + (pack.meetingLabel ? ', ' + pack.meetingLabel : '') + '.'));
-    const facts = el('div', 'facts');
-    const fact = (b, t) => { const d = el('div'); const w = el('div'); w.append(el('b', null, b), el('span', null, t)); d.append(w); facts.append(d); };
-    const nSec = pack.sections.length;
-    const nSlides = pack.sections.reduce((a, x) => a + x.slides.length, 0);
-    fact(pack.meetingLabel || 'Board meeting', 'Meeting');
-    fact(nSec + (nSec === 1 ? ' section' : ' sections'), nSlides + (nSlides === 1 ? ' slide' : ' slides') + ' in this report');
-    fact(ctx.name, 'Prepared for');
-    fact('Confidential', 'Your personal link. Please don’t forward it.');
-    s.append(facts, el('div', 'strip'));
+    // Matt (8 Dec 2026): no facts strip on the cover; the title says it.
+    s.append(el('div', 'strip'));
     return s;
   }
   if (item.kind === 'contents') {
