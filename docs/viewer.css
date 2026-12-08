@@ -285,6 +285,12 @@ h1, h2, h3 { text-wrap: balance; }
 .v-table thead th { font-size: 13px; font-weight: 800; color: var(--ink-3); text-align: right; border-bottom: 2px solid var(--ink); }
 .v-table thead th:first-child { width: 42%; }
 .v-table.nowrap td.txt { white-space: nowrap; }
+.v-table.roomy.roomy th, .v-table.roomy.roomy td { font-size: 16px; padding-top: 11px; padding-bottom: 11px; }
+.v-table.roomy .v-spark { height: 40px; }
+.v-table td.spark { padding: 4px 18px 4px 6px; width: 1%; }
+.v-spark { display: inline-flex; align-items: flex-end; gap: 3px; height: 34px; vertical-align: middle; }
+.v-spark i { display: block; width: 14px; border-radius: 2px 2px 0 0; background: #D8D5E8; }
+.v-spark i:last-child { background: #A48CDC; }
 .v-table th.lab { text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v-table tr.ind th.lab { font-weight: 500; color: var(--ink-2); padding-left: 26px; }
 .v-table tr.b:not(.total) { border-top: 1px solid var(--hair); }

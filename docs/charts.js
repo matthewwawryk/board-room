@@ -328,10 +328,12 @@ function bridge(b) {
 }
 
 function table(b) {
-  const t = E('table', 'v-table' + (b.nowrap ? ' nowrap' : ''));
+  const t = E('table', 'v-table' + (b.nowrap ? ' nowrap' : '') + (b.roomy ? ' roomy' : ''));
   const head = E('tr');
   head.append(E('th'));
   if (b.labelHead) head.firstChild.textContent = b.labelHead;
+  // A column of little bars per row, the way the pack draws a merchant's months.
+  if (b.spark) head.append(E('th', 'txt', b.spark));
   // A column of words is headed on the left, like its words; numbers on the right.
   const isText = b.cols.map((c, i) => b.rows.some((r) => typeof r.values[i] === 'string' && r.values[i] !== ''));
   b.cols.forEach((c, i) => head.append(E('th', (isText[i] ? 'txt' : 'num') + (i === b.cols.length - 1 && b.lastSplit !== false ? ' last' : ''), c)));
@@ -343,6 +345,15 @@ function table(b) {
     const th = E('th', 'lab', r.label);
     if (r.sub) th.append(E('span', 'sub', ' · ' + r.sub));
     tr.append(th);
+    if (b.spark) {
+      const td = E('td', 'spark');
+      const pts = r.spark || [];
+      const peak = Math.max(1, ...pts.map((v) => v || 0));
+      const box = E('span', 'v-spark');
+      pts.forEach((v) => { const i = E('i'); i.style.height = Math.max(8, ((v || 0) / peak) * 100) + '%'; box.append(i); });
+      td.append(box);
+      tr.append(td);
+    }
     r.values.forEach((v, i) => {
       const last = i === r.values.length - 1;
       const f = (r.fmt) || (b.colFmt && b.colFmt[i]) || b.fmt;
