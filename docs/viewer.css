@@ -452,3 +452,7 @@ h1, h2, h3 { text-wrap: balance; }
 .v-grid.quad .v-kpis.stack { width: 170px; }
 .v-grid.quad .v-chart { min-height: 0; }
 .v-grid.quad .v-bridge .v-brow { height: 26px; font-size: 13px; }
+.v-fit { flex: 1; min-height: 0; overflow: hidden; }
+.v-fit > .v-table { width: 100%; table-layout: auto; }
+.v-fit > .v-table th, .v-fit > .v-table td, .v-fit > .v-table tr.total th, .v-fit > .v-table tr.total td { font-size: inherit; }
+.v-fit > .v-table td.num, .v-fit > .v-table thead th { white-space: nowrap; }

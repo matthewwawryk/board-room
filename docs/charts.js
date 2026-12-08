@@ -539,6 +539,32 @@ function pl(b) {
   return wrap;
 }
 
+// A table that takes the room left on the slide and steps its type down
+// until every row and column fits, so nothing has to be cut to make it fit.
+function fitTable(b) {
+  const wrap = E('div', 'v-fit');
+  const t = table(b);
+  wrap.append(t);
+  // Fits when nothing spills: no row below the bottom, no cell wider than its column.
+  const fits = () => wrap.scrollHeight <= wrap.clientHeight + 1 && t.scrollWidth <= wrap.clientWidth + 1
+    && [...t.querySelectorAll('th, td')].every((c) => c.scrollWidth <= c.clientWidth + 1);
+  // b.drop: how many leading columns (the oldest months) may go when the type
+  // alone cannot make it fit, oldest first.
+  const hide = (k) => t.querySelectorAll('tr').forEach((tr) => {
+    [...tr.children].forEach((c, i) => { c.style.display = i >= 1 && i <= k ? 'none' : ''; });
+  });
+  wrap.__draw = () => {
+    for (let k = 0; k <= (b.drop || 0); k++) {
+      hide(k);
+      for (const px of [16, 15, 14, 13, 12.5, 12]) {
+        t.style.fontSize = px + 'px';
+        if (fits()) return;
+      }
+    }
+  };
+  return wrap;
+}
+
 function block(b) {
   if (b.type === 'pl') return pl(b);
   if (b.type === 'lanes') return lanes(b);
@@ -546,7 +572,7 @@ function block(b) {
   if (b.type === 'chart') return chart(b);
   if (b.type === 'grid') return grid(b);
   if (b.type === 'bridge') return bridge(b);
-  if (b.type === 'table') return table(b);
+  if (b.type === 'table') return b.fit ? fitTable(b) : table(b);
   if (b.type === 'notes') return notes(b);
   if (b.type === 'hbars') return hbars(b);
   if (b.type === 'text') return text(b);
