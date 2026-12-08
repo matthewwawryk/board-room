@@ -751,15 +751,21 @@ function ueTable(b) {
   const hide = (k) => t.querySelectorAll('tbody tr, tr.mon').forEach((tr) => {
     [...tr.children].forEach((c, i) => { c.style.display = i >= 1 && i <= k ? 'none' : ''; });
   });
+  // Height first: thirty-odd rows are what crowd a slide, and dropping months
+  // cannot help that. Then, at the size that fits the height, the oldest
+  // months give way only if the width still will not take them.
+  const tall = () => wrap.scrollHeight <= wrap.clientHeight + 1;
+  const wide = () => t.scrollWidth <= wrap.clientWidth + 1;
   wrap.__draw = () => {
     const drop = Math.max(0, Math.min(b.drop || 0, months - 1));
+    hide(0); ct.colSpan = b.cols.length + 1;
+    const sizes = [15, 14, 13.5, 13, 12.5, 12, 11.5, 11, 10.5, 10, 9.5, 9];
+    let px = sizes[sizes.length - 1];
+    for (const s of sizes) { t.style.fontSize = s + 'px'; if (tall()) { px = s; break; } }
+    t.style.fontSize = px + 'px';
     for (let k = 0; k <= drop; k++) {
-      hide(k);
-      ct.colSpan = b.cols.length + 1 - k;
-      for (const px of [15, 14, 13.5, 13, 12.5, 12, 11.5, 11]) {
-        t.style.fontSize = px + 'px';
-        if (fits()) return;
-      }
+      hide(k); ct.colSpan = b.cols.length + 1 - k;
+      if (wide()) return;
     }
   };
   return wrap;

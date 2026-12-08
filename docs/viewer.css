@@ -497,16 +497,16 @@ h1, h2, h3 { text-wrap: balance; }
 /* Unit economics, as the dashboard draws it (8 Dec 2026). Sizes in em so the
    fit can step the whole table down together. */
 .v-ue-wrap { flex: 1; min-height: 0; overflow: hidden; }
-.v-ue { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.v-ue th, .v-ue td { padding: 0.16em 0.6em; text-align: right; }
+.v-ue { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.18; }
+.v-ue th, .v-ue td { padding: 0.06em 0.6em; text-align: right; }
 .v-ue th { font-size: 0.8em; font-weight: 700; color: #535882; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid #c4bce8; }
 .v-ue .lbl { text-align: left; color: #3a3a38; padding-left: 2px; }
 .v-ue tr.cap > th { background: #2A2D7C; color: #fff; font-size: 0.8em; letter-spacing: .09em; text-align: center; border-bottom: none; padding: 0.35em 0.6em; }
 .v-ue thead tr.mon > th:nth-child(even), .v-ue tbody td:nth-child(even) { background: #f5f3fc; }
-.v-ue tr.blk > td { padding: 0.55em 0.6em 0.2em; background: #f2edfb; border-bottom: 1.5px solid #c4bce8; }
+.v-ue tr.blk > td { padding: 0.3em 0.6em 0.06em; background: #f2edfb; border-bottom: 1.5px solid #c4bce8; }
 .v-ue tr.blk > td.lbl { font-size: 0.8em; font-weight: 700; color: #2A2D7C; text-transform: uppercase; letter-spacing: .07em; }
 .v-ue tr.blk:first-child > td { padding-top: 0.25em; }
-.v-ue tr.blk.void > td { padding: 0.3em 0.6em 0; background: transparent; border-bottom: none; }
+.v-ue tr.blk.void > td { padding: 0.15em 0.6em 0; background: transparent; border-bottom: none; }
 .v-ue tr.hd > td { font-weight: 700; color: #1a1a18; border-top: 1px solid #efeee9; }
 .v-ue tr.blk + tr.hd > td { border-top: none; }
 .v-ue tr.sub > td { color: #4a4a48; font-size: 0.95em; }
@@ -521,7 +521,7 @@ h1, h2, h3 { text-wrap: balance; }
 .v-ue tr.pc > td, .v-ue tr.pc > td.lbl { color: #0f8a4d; font-weight: 600; }
 .v-ue tr.pc.split > td { font-style: italic; font-weight: 500; }
 .v-ue tr.pc.split > td:not(.tgt) { color: #52a97b; }
-.v-ue tr.sep > td { padding-top: 0.4em; border-top: 1px dotted #d8d7d2; }
+.v-ue tr.sep > td { padding-top: 0.2em; border-top: 1px dotted #d8d7d2; }
 .v-ue tr.tot > td { font-weight: 700; font-size: 1.08em; color: #1a1a18; border-top: 2px solid #2A2D7C; border-bottom: 2px solid #2A2D7C; background: #ece9f7; }
 .v-ue tr.tot > td:nth-child(even) { background: #e4dff4; }
 .v-ue tr:not(.flip) > td.neg { color: #c0392b; }
