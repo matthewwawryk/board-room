@@ -391,6 +391,11 @@ h1, h2, h3 { text-wrap: balance; }
 .v-lane.open .pill { background: #ECE7FB; color: #5541C2; }
 .v-lane.open b { color: #5541C2; }
 .v-lane.done { border-top-color: #1F8A5B; }
+/* Highlights: the brand gradient's three colours, one per lane. */
+.v-lane.hl-mag { border-top-color: #E04BE6; } .v-lane.hl-mag .pill { background: #FFD4F7; color: #B4198A; } .v-lane.hl-mag b, .v-lane.hl-mag .m { color: #B4198A; }
+.v-lane.hl-vio { border-top-color: #B57BEE; } .v-lane.hl-vio .pill { background: #EEE3FC; color: #6B3FC4; } .v-lane.hl-vio b, .v-lane.hl-vio .m { color: #6B3FC4; }
+.v-lane.hl-sky { border-top-color: #8FE2FF; } .v-lane.hl-sky .pill { background: #E0F6FF; color: #1C7FA6; } .v-lane.hl-sky b, .v-lane.hl-sky .m { color: #1C7FA6; }
+.v-lane[class*="hl-"] b { font-size: 44px; }
 .v-lane.done .pill { background: #E3F4EC; color: #1F8A5B; }
 .v-lane.done b { color: #1F8A5B; }
 .v-lane.bad { border-top-color: #C2334D; }

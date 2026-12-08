@@ -622,8 +622,10 @@ function lanes(b) {
   b.items.forEach((ln) => {
     const col = E('div', 'v-lane ' + (ln.tone || ''));
     const head = E('div', 'v-lane-h');
-    head.append(E('span', 'pill', ln.head), E('b', null, String(ln.items.length)));
+    // A lane may carry its own big figure (highlights) instead of a count.
+    head.append(E('span', 'pill', ln.head));
     if (ln.sub) head.append(E('span', 's', ln.sub));
+    head.append(E('b', null, ln.big != null ? String(ln.big) : String(ln.items.length)));
     col.append(head);
     const ul = E('ul');
     ln.items.forEach((it) => {
