@@ -83,6 +83,7 @@ function kpis(b) {
     const d = E('div', 'v-kpi' + (k.tone ? ' ' + k.tone : ''));
     d.append(E('div', 'l', k.label), E('div', 'n', fmt(k.value, k.fmt)));
     if (k.sub) d.append(E('div', 's', k.sub));
+    if (k.delta && k.delta.text) d.append(E('div', 'd ' + (k.delta.tone || ''), k.delta.text));
     row.append(d);
   });
   return row;
@@ -108,7 +109,9 @@ function legendFor(b) {
 // hover read-out of every series for the month under the pointer.
 function chart(b, opts) {
   const wrap = E('div', 'v-chart');
-  if (!(opts && opts.noLegend)) wrap.append(legendFor(b));
+  if (b.title) wrap.append(E('div', 'v-sub', b.title));
+  if (!(opts && opts.noLegend) && !b.noLegend) wrap.append(legendFor(b));
+  if (b.px) wrap.style.flex = '0 0 ' + b.px + 'px';
   const box = E('div', 'v-plot');
   const tip = E('div', 'v-tip'); tip.hidden = true;
   box.append(tip);
@@ -329,7 +332,9 @@ function table(b) {
   const head = E('tr');
   head.append(E('th'));
   if (b.labelHead) head.firstChild.textContent = b.labelHead;
-  b.cols.forEach((c, i) => head.append(E('th', 'num' + (i === b.cols.length - 1 && b.lastSplit !== false ? ' last' : ''), c)));
+  // A column of words is headed on the left, like its words; numbers on the right.
+  const isText = b.cols.map((c, i) => b.rows.some((r) => typeof r.values[i] === 'string' && r.values[i] !== ''));
+  b.cols.forEach((c, i) => head.append(E('th', (isText[i] ? 'txt' : 'num') + (i === b.cols.length - 1 && b.lastSplit !== false ? ' last' : ''), c)));
   const thead = E('thead'); thead.append(head); t.append(thead);
   const body = E('tbody');
   const max = Math.max(1, ...b.rows.filter((r) => !r.kind).flatMap((r) => r.values.slice(0, -1).map((v) => (typeof v === 'number' ? Math.abs(v) : 0))));

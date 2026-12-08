@@ -393,3 +393,11 @@ h1, h2, h3 { text-wrap: balance; }
 .v-text.grid .v-tsec > ul > li::before { display: none; }
 .v-text.grid .v-tsec li li { font-size: 0.82em; font-weight: 400; color: var(--ink-2); margin: 0.35em 0 0; padding-left: 1.1em; }
 .v-text.grid .v-tsec li li::before { top: 0.6em; background: var(--pink); }
+.v-kpi .d { font-size: 13px; font-weight: 700; margin-top: 4px; color: var(--ink-3); }
+.v-kpi .d.good { color: #1F8A5B; }
+.v-kpi .d.bad { color: #C2334D; }
+/* Column headings sit over their columns: the label column's heading on the left. */
+.v-table thead th:first-child { text-align: left; }
+.v-table thead th { vertical-align: bottom; }
+.v-chart > .v-sub { margin-bottom: 4px; }
+.v-table thead th.txt { text-align: left; }
