@@ -567,7 +567,22 @@ function fitTable(b) {
   return wrap;
 }
 
+// A view with panels: true draws each table, chart and bridge in its own
+// bordered box, so every piece reads as its own thing (Matt, 8 Dec 2026).
+let PANELS = false;
 function block(b) {
+  const node = blockInner(b);
+  if (!PANELS || !/^(table|chart|bridge|hbars|pl)$/.test(b.type)) return node;
+  const p = E('div', 'v-panel');
+  // A chart of fixed height keeps it; the box sizes to it.
+  if (node.style.flex) p.style.flex = '0 0 auto';
+  else if (b.type === 'chart') p.classList.add('grow');
+  p.append(node);
+  if (node.__draw) p.__draw = node.__draw;
+  return p;
+}
+
+function blockInner(b) {
   if (b.type === 'pl') return pl(b);
   if (b.type === 'lanes') return lanes(b);
   if (b.type === 'kpis') return kpis(b);
@@ -610,7 +625,8 @@ function grid(b) {
 // The slide body for a view. Returns the element; call el.__draw() once it is
 // on screen, because the charts size themselves to the room they are given.
 function renderView(view) {
-  const root = E('div', 'view layout-' + (view.layout || 'chart'));
+  const root = E('div', 'view layout-' + (view.layout || 'chart') + (view.panels ? ' panels' : ''));
+  PANELS = !!view.panels;
   const draws = [];
   const main = E('div', 'v-main');
   let side = null;
@@ -628,6 +644,7 @@ function renderView(view) {
     row.append(side);
     main.append(row);
   }
+  PANELS = false;
   root.append(main);
   if (view.foot) root.append(E('p', 'v-foot', view.foot));
   root.__draw = () => draws.forEach((f) => f());
