@@ -15,8 +15,16 @@ const COL = {
   ink: '#1C1C1F', ink2: '#4A5B72', ink3: '#5A6B82', hair: '#E3E9F1', grid: '#EEF1F6',
   actual: '#E04BE6', bar: '#B57BEE', plan: '#6E5BD6', caseLine: '#CDBDF0',
   caseFill: ['#FAF6FE', '#F2EAFC', '#E9DDF9'], range: '#E04BE6', upper: '#6E5BD6', lower: '#C2334D',
-  good: '#1F8A5B', bad: '#C2334D', zero: '#C9CFDA',
+  good: '#1F8A5B', bad: '#C2334D', zero: '#C9CFDA', muted: '#D9D2F2',
 };
+// Categorical series, in order: roles c0, c1, … Brand violet and magenta lead.
+const CAT = ['#B57BEE', '#E04BE6', '#6E5BD6', '#7FD3F2', '#F5A3E8', '#4A5B72', '#C9B6F4', '#2E9CC4'];
+function roleColour(role) {
+  if (/^c\d+$/.test(role)) return CAT[+role.slice(1) % CAT.length];
+  return { actual: COL.bar, plan: COL.muted, good: COL.good, bad: COL.bad, case: COL.caseLine,
+    upper: COL.upper, lower: COL.lower, range: COL.range, tick: COL.ink, threshold: COL.ink3, forecast: COL.bar }[role] || COL.ink2;
+}
+function lineColour(role) { return role === 'actual' ? COL.actual : role === 'plan' ? COL.plan : roleColour(role); }
 
 function E(tag, cls, text) {
   const e = document.createElement(tag);
@@ -42,6 +50,11 @@ function fmt(v, f) {
     case 'k': { const r = Math.round(v); return r === 0 ? '0' : (r < 0 ? '−' : '+') + Math.abs(r).toLocaleString('en-AU'); }
     case 'pct': return (v * 100).toFixed(1) + '%';
     case 'ratio': return v.toFixed(2);
+    case 'int': return sign(v) + Math.round(a).toLocaleString('en-AU');
+    case 'kint': return sign(v) + (a >= 1000 ? (a / 1000).toFixed(a >= 100000 ? 0 : 1) + 'k' : String(Math.round(a)));
+    case 'x1': return v.toFixed(1);
+    case '$2': return sign(v) + '$' + a.toFixed(2);
+    case 'pp': return (v > 0 ? '+' : sign(v)) + a.toFixed(1) + 'pp';
     default: return String(Math.round(v * 100) / 100);
   }
 }
@@ -54,7 +67,8 @@ function axisFmt(v, f) {
   }
   if (f === 'pct') return Math.round(v * 100) + '%';
   if (f === 'ratio') return v.toFixed(2);
-  return String(v);
+  if (f === 'int' || f === 'kint') return fmt(v, 'kint');
+  return fmt(v, f);
 }
 function niceStep(span, n) {
   const raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -84,6 +98,7 @@ function legendFor(b) {
   const lg = E('div', 'v-legend');
   out.forEach((o) => {
     const i = E('i', 'k ' + o.kind + ' r-' + o.role);
+    if (/^c\d+$/.test(o.role) || o.role === 'good' || o.role === 'bad' || (o.kind === 'bar' && o.role === 'plan')) i.style.background = o.kind === 'line' ? lineColour(o.role) : roleColour(o.role);
     const s = E('span'); s.append(i, document.createTextNode(o.name)); lg.append(s);
   });
   return lg;
@@ -111,6 +126,12 @@ function chart(b, opts) {
     const vals = [];
     b.series.forEach((s) => (s.kind === 'band' ? s.upper.concat(s.lower) : s.values).forEach((v) => { if (v != null) vals.push(v); }));
     if (b.ticks) b.ticks.values.forEach((v) => { if (v != null) vals.push(v); });
+    const stacks = {};
+    b.series.filter((s) => s.kind === 'bar' && s.stack).forEach((s) => {
+      const st = stacks[s.stack] || (stacks[s.stack] = { pos: b.x.map(() => 0), neg: b.x.map(() => 0) });
+      s.values.forEach((v, i) => { if (v != null) (v >= 0 ? st.pos : st.neg)[i] += v; });
+    });
+    Object.values(stacks).forEach((st) => vals.push(...st.pos, ...st.neg));
     if (b.threshold) vals.push(b.threshold.value);
     if (hasBar || b.fmt === 'k$' || b.fmt === 'm$') vals.push(0);
     let lo = Math.min(...vals), hi = Math.max(...vals);
@@ -169,22 +190,44 @@ function chart(b, opts) {
       const d = 'M' + idx.map((i) => x(i) + ',' + y(s.upper[i])).join('L') + 'L' + idx.slice().reverse().map((i) => x(i) + ',' + y(s.lower[i])).join('L') + 'Z';
       svg.append(S('path', { d, fill: COL.range, opacity: 0.1 }));
     });
-    b.series.filter((s) => s.kind === 'bar').forEach((s) => {
-      const bw = Math.min(30, band * 0.64);
+    // bars: series sharing a stack sit on one another; separate stacks (or
+    // unstacked series) stand side by side within the month
+    const bars = b.series.filter((s) => s.kind === 'bar');
+    const slots = [];
+    bars.forEach((s) => { const k = s.stack || ('#' + bars.indexOf(s)); if (slots.indexOf(k) < 0) slots.push(k); });
+    const full = Math.min(slots.length > 1 ? 56 : 30, band * 0.7);
+    const bw = full / slots.length;
+    const base = {};
+    bars.forEach((s) => {
+      const k = s.stack || ('#' + bars.indexOf(s));
+      const off = -full / 2 + slots.indexOf(k) * bw;
+      const acc = base[k] || (base[k] = { pos: b.x.map(() => 0), neg: b.x.map(() => 0) });
       s.values.forEach((v, i) => {
         if (v == null) return;
-        const y0 = y(0), y1 = y(v);
-        svg.append(S('rect', { x: x(i) - bw / 2, y: Math.min(y0, y1), width: bw, height: Math.max(1, Math.abs(y1 - y0)), rx: 3,
-          fill: COL.bar, opacity: ff != null && i >= ff ? 0.38 : 1 }));
+        const side = v >= 0 ? acc.pos : acc.neg;
+        const from = s.stack ? side[i] : 0;
+        if (s.stack) side[i] += v;
+        const y0 = y(from), y1 = y(from + v);
+        const tone = s.tones && s.tones[i];
+        svg.append(S('rect', { x: x(i) + off + (slots.length > 1 ? 1 : 0), y: Math.min(y0, y1), width: Math.max(1, bw - (slots.length > 1 ? 2 : 0)),
+          height: Math.max(1, Math.abs(y1 - y0)), rx: s.stack ? 1.5 : 3,
+          fill: tone ? roleColour(tone) : roleColour(s.role || 'actual'), opacity: ff != null && i >= ff ? 0.38 : 1 }));
       });
     });
+    // value labels over single-series bar charts, when asked
+    if (b.barLabels && bars.length === 1) {
+      bars[0].values.forEach((v, i) => {
+        if (v == null) return;
+        svg.append(S('text', { x: x(i), y: v >= 0 ? y(v) - 6 : y(v) + 15, 'text-anchor': 'middle', class: 'ax val' }, axisFmt(v, b.fmt)));
+      });
+    }
     b.series.filter((s) => s.kind === 'line').forEach((s) => {
       const st = s.role === 'case' ? { stroke: COL.caseLine, 'stroke-width': 1.2 }
         : s.role === 'actual' ? { stroke: COL.actual, 'stroke-width': small ? 3 : 4 }
         : s.role === 'plan' ? { stroke: COL.plan, 'stroke-width': 2, 'stroke-dasharray': '2 5', 'stroke-linecap': 'round' }
         : s.role === 'upper' ? { stroke: COL.upper, 'stroke-width': 2.2, 'stroke-dasharray': '7 5' }
         : s.role === 'lower' ? { stroke: COL.lower, 'stroke-width': 2.2, 'stroke-dasharray': '7 5' }
-        : { stroke: COL.ink2, 'stroke-width': 2 };
+        : { stroke: lineColour(s.role), 'stroke-width': 2.6 };
       svg.append(S('path', Object.assign({ d: path(s.values), fill: 'none', 'stroke-linejoin': 'round' }, st)));
       if (s.role === 'actual') {
         let li = -1; s.values.forEach((v, i) => { if (v != null) li = i; });
@@ -254,9 +297,10 @@ function bridge(b) {
   const lo = Math.min(...all), hi = Math.max(...all);
   rows.forEach((r, i) => {
     const row = E('div', 'v-brow' + (r.anchor ? ' anchor' : ''));
-    const val = E('div', 'v-bval ' + (r.anchor ? '' : r.value < 0 ? 'bad' : 'good'), (r.anchor || r.value < 0 ? '' : '+') + fmt(r.value, b.fmt));
+    const tone = r.anchor || b.neutral ? '' : r.tone || (r.value < 0 ? 'bad' : 'good');
+    const val = E('div', 'v-bval ' + tone, (r.anchor || r.value < 0 ? '' : '+') + fmt(r.value, b.fmt));
     const track = E('div', 'v-btrack');
-    const bar = E('i', r.anchor ? 'a' : r.value < 0 ? 'bad' : 'good');
+    const bar = E('i', r.anchor ? 'a' : tone || 'n');
     const [p, q] = spans[i];
     bar.style.left = ((Math.min(p, q) - lo) / (hi - lo) * 100) + '%';
     bar.style.width = Math.max(0.6, Math.abs(q - p) / (hi - lo) * 100) + '%';
@@ -273,19 +317,24 @@ function table(b) {
   const t = E('table', 'v-table');
   const head = E('tr');
   head.append(E('th'));
-  b.cols.forEach((c, i) => head.append(E('th', 'num' + (i === b.cols.length - 1 ? ' last' : ''), c)));
+  if (b.labelHead) head.firstChild.textContent = b.labelHead;
+  b.cols.forEach((c, i) => head.append(E('th', 'num' + (i === b.cols.length - 1 && b.lastSplit !== false ? ' last' : ''), c)));
   const thead = E('thead'); thead.append(head); t.append(thead);
   const body = E('tbody');
-  const max = Math.max(1, ...b.rows.filter((r) => !r.kind).flatMap((r) => r.values.slice(0, -1).map((v) => Math.abs(v || 0))));
+  const max = Math.max(1, ...b.rows.filter((r) => !r.kind).flatMap((r) => r.values.slice(0, -1).map((v) => (typeof v === 'number' ? Math.abs(v) : 0))));
   b.rows.forEach((r) => {
-    const tr = E('tr', (r.kind || '') + (r.indent ? ' ind' : '') + (r.bold ? ' b' : ''));
+    const tr = E('tr', (r.kind || '') + (r.indent ? ' ind' : '') + (r.bold ? ' b' : '') + (r.tone ? ' t-' + r.tone : ''));
     const th = E('th', 'lab', r.label);
     if (r.sub) th.append(E('span', 'sub', ' · ' + r.sub));
     tr.append(th);
     r.values.forEach((v, i) => {
       const last = i === r.values.length - 1;
-      const td = E('td', 'num' + (last ? ' last' : '') + (v == null ? '' : v < -0.5 ? ' bad' : v > 0.5 ? ' good' : ' nil'), v == null ? '' : fmt(v, b.fmt));
-      if (b.heat && !r.kind && v != null && Math.abs(v) >= 20) {
+      const f = (r.fmt) || (b.colFmt && b.colFmt[i]) || b.fmt;
+      const isNum = typeof v === 'number';
+      const tone = !isNum || !b.signs ? '' : v < -0.5 ? ' bad' : v > 0.5 ? ' good' : ' nil';
+      const td = E('td', (isNum || v == null ? 'num' : 'txt') + (last && b.lastSplit !== false ? ' last' : '') + tone,
+        v == null ? '' : isNum ? fmt(v, f) : String(v));
+      if (b.heat && isNum && !r.kind && Math.abs(v) >= 20) {
         const a = Math.min(1, Math.abs(v) / (last ? max * 4 : max));
         td.style.background = (v < 0 ? 'rgba(194,51,77,' : 'rgba(31,138,91,') + (0.05 + a * 0.2).toFixed(3) + ')';
       }
@@ -307,6 +356,90 @@ function notes(b) {
   return d;
 }
 
+// Ranked horizontal bars: stages, merchants, reasons. Each item may split
+// into coloured segments (segments: [{ value, role }]).
+function hbars(b) {
+  const wrap = E('div', 'v-hbars');
+  if (b.title) wrap.append(E('div', 'v-sub', b.title));
+  const tot = (it) => (it.segments ? it.segments.reduce((t, s) => t + Math.max(0, s.value), 0) : Math.abs(it.value));
+  const max = b.max || Math.max(1, ...b.items.map(tot));
+  b.items.forEach((it) => {
+    const row = E('div', 'v-hrow');
+    const lab = E('div', 'v-hlab', it.label);
+    if (it.sub) lab.append(E('span', 'sub', it.sub));
+    const track = E('div', 'v-htrack');
+    (it.segments || [{ value: Math.abs(it.value), role: it.role || (it.tone || 'actual') }]).forEach((sg) => {
+      const i = E('i'); i.style.width = (Math.max(0, sg.value) / max * 100) + '%'; i.style.background = roleColour(sg.role || 'actual');
+      i.title = (sg.name ? sg.name + ': ' : '') + fmt(sg.value, b.fmt);
+      track.append(i);
+    });
+    const val = E('div', 'v-hval' + (it.tone ? ' ' + it.tone : ''), it.text != null ? it.text : fmt(it.value, b.fmt));
+    row.append(lab, track, val);
+    wrap.append(row);
+  });
+  if (b.legend) {
+    const lg = E('div', 'v-legend');
+    b.legend.forEach((l) => { const i = E('i', 'k bar'); i.style.background = roleColour(l.role); const s = E('span'); s.append(i, document.createTextNode(l.name)); lg.append(s); });
+    wrap.append(lg);
+  }
+  return wrap;
+}
+
+// Words: minutes, actions, founder updates. sections: [{ head, items }];
+// an item is a string or { text, sub: [strings], tag }.
+function text(b) {
+  const wrap = E('div', 'v-text' + (b.columns ? ' cols' : ''));
+  if (b.columns) wrap.style.columnCount = b.columns;
+  b.sections.forEach((sec) => {
+    const d = E('div', 'v-tsec');
+    if (sec.head) d.append(E('h4', null, sec.head));
+    if (sec.lede) d.append(E('p', 'lede', sec.lede));
+    if (sec.items && sec.items.length) {
+      const ul = E('ul');
+      sec.items.forEach((it) => {
+        const li = E('li');
+        const o = typeof it === 'string' ? { text: it } : it;
+        if (o.tag) li.append(E('span', 'tag ' + (o.tone || ''), o.tag));
+        li.append(document.createTextNode(o.text));
+        if (o.sub && o.sub.length) { const sub = E('ul'); o.sub.forEach((t) => sub.append(E('li', null, t))); li.append(sub); }
+        ul.append(li);
+      });
+      d.append(ul);
+    }
+    wrap.append(d);
+  });
+  return wrap;
+}
+
+// Blocks side by side. widths are flex weights.
+function row(b) {
+  const r = E('div', 'v-row');
+  const draws = [];
+  b.items.forEach((it, i) => {
+    const node = block(it);
+    if (b.widths && b.widths[i] != null) node.style.flex = b.widths[i] + ' 1 0';
+    else node.style.flex = '1 1 0';
+    node.style.minWidth = '0';
+    if (node.__draw) draws.push(node.__draw);
+    r.append(node);
+  });
+  r.__draw = () => draws.forEach((f) => f());
+  return r;
+}
+
+function block(b) {
+  if (b.type === 'kpis') return kpis(b);
+  if (b.type === 'chart') return chart(b);
+  if (b.type === 'grid') return grid(b);
+  if (b.type === 'bridge') return bridge(b);
+  if (b.type === 'table') return table(b);
+  if (b.type === 'notes') return notes(b);
+  if (b.type === 'hbars') return hbars(b);
+  if (b.type === 'text') return text(b);
+  if (b.type === 'row') return row(b);
+  throw new Error('unknown block ' + b.type);
+}
+
 function grid(b) {
   const g = E('div', 'v-grid');
   g.style.gridTemplateColumns = 'repeat(' + b.items.length + ', 1fr)';
@@ -321,6 +454,7 @@ function grid(b) {
       c.append(k);
     }
     if (it.chart) { const ch = chart(it.chart, { small: true }); draws.push(ch.__draw); c.append(ch); }
+    (it.blocks || []).forEach((bb) => { const nd = block(bb); if (nd.__draw) draws.push(nd.__draw); c.append(nd); });
     if (it.sub) c.append(E('p', 'v-cell-s', it.sub));
     g.append(c);
   });
@@ -336,14 +470,7 @@ function renderView(view) {
   const main = E('div', 'v-main');
   let side = null;
   view.blocks.forEach((b) => {
-    let node;
-    if (b.type === 'kpis') node = kpis(b);
-    else if (b.type === 'chart') node = chart(b);
-    else if (b.type === 'grid') node = grid(b);
-    else if (b.type === 'bridge') node = bridge(b);
-    else if (b.type === 'table') node = table(b);
-    else if (b.type === 'notes') node = notes(b);
-    else throw new Error('unknown block ' + b.type);
+    const node = block(b);
     if (node.__draw) draws.push(node.__draw);
     if (b.type === 'bridge' && view.layout === 'chart-bridge') { side = node; return; }
     main.append(node);
