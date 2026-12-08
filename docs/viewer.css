@@ -409,3 +409,39 @@ h1, h2, h3 { text-wrap: balance; }
 .v-table thead th { vertical-align: bottom; }
 .v-chart > .v-sub { margin-bottom: 4px; }
 .v-table thead th.txt { text-align: left; }
+
+/* Board P&L, as board-pl.css draws it on the pack, in em so it can step down to fit */
+.v-pl { flex: 1; min-height: 0; overflow: hidden; display: flex; justify-content: center; }
+.v-pl .bpl { border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 1em; color: #000; align-self: flex-start; }
+.v-pl .bpl th, .v-pl .bpl td { padding: 0.18em 0.7em; text-align: right; }
+.v-pl .bpl .lbl { text-align: left; min-width: 13em; padding-left: 0.5em; color: #434343; }
+.v-pl .bpl tr.band > td { background: #F3F3F3; }
+.v-pl .bpl thead .grp { color: #fff; font-weight: 700; text-align: center; padding: 0.3em 0.7em; }
+.v-pl .bpl thead .sub { color: #fff; font-weight: 700; font-size: 0.9em; padding-bottom: 0.3em; }
+.v-pl .bpl thead .sub.s { border-left: 2px solid #666; }
+.v-pl .bpl thead .sub.e { border-right: 2px solid #666; }
+.v-pl .bpl .spacer { border: none; background: none !important; min-width: 0.6em; padding: 0 0.2em; }
+.v-pl .bpl .g-m { background: #2A2D7C; }
+.v-pl .bpl .g-y { background: #8174C9; }
+.v-pl .bpl .g-f { background: #D194FD; }
+.v-pl .bpl .g-l { background: #DF89F7; }
+.v-pl .bpl td.v-m { color: #2A2D7C; }
+.v-pl .bpl td.v-y { color: #8174C9; }
+.v-pl .bpl td.v-f { color: #B46FE6; }
+.v-pl .bpl td.v-l { color: #C65FE0; }
+.v-pl .bpl td.var { font-size: 0.8em; color: #000; }
+.v-pl .bpl td.var.up { color: #3F8A1F; }
+.v-pl .bpl td.var.down { color: #D04545; }
+.v-pl .bpl tr.r-head > td { font-size: 1.15em; font-weight: 700; }
+.v-pl .bpl tr.r-head > td.var { font-size: 1em; }
+.v-pl .bpl tr.r-orders > td { font-size: 1.05em; font-weight: 700; }
+.v-pl .bpl tr.r-small > td { font-size: 0.85em; }
+.v-pl .bpl tr.r-gap > td { height: 0.6em; padding: 0; background: none; }
+.v-pl .bpl tr.bx-top > td.bx { border-top: 2px solid #666; }
+.v-pl .bpl tr.bx-bot > td.bx { border-bottom: 2px solid #666; }
+.v-pl .bpl td.bx.s { border-left: 2px solid #666; }
+.v-pl .bpl td.bx.e { border-right: 2px solid #666; }
+.v-kpis.stack { display: flex; flex-direction: column; gap: 14px; width: 200px; }
+.v-kpis.stack .v-kpi { min-width: 0; }
+.v-pl .bpl th, .v-pl .bpl td { padding-top: 0.12em; padding-bottom: 0.12em; }
+.v-pl .bpl tr.r-gap > td { height: 0.45em; }

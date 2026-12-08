@@ -78,7 +78,7 @@ function niceStep(span, n) {
 
 // ── blocks ───────────────────────────────────────────────────────────────────
 function kpis(b) {
-  const row = E('div', 'v-kpis');
+  const row = E('div', 'v-kpis' + (b.stack ? ' stack' : ''));
   b.items.forEach((k) => {
     const d = E('div', 'v-kpi' + (k.tone ? ' ' + k.tone : ''));
     d.append(E('div', 'l', k.label), E('div', 'n', fmt(k.value, k.fmt)));
@@ -454,7 +454,8 @@ function row(b) {
   const draws = [];
   b.items.forEach((it, i) => {
     const node = block(it);
-    if (b.widths && b.widths[i] != null) node.style.flex = b.widths[i] + ' 1 0';
+    if (b.widths && b.widths[i] === 0) node.style.flex = '0 0 auto';
+    else if (b.widths && b.widths[i] != null) node.style.flex = b.widths[i] + ' 1 0';
     else node.style.flex = '1 1 0';
     node.style.minWidth = '0';
     if (node.__draw) draws.push(node.__draw);
@@ -497,7 +498,49 @@ function lanes(b) {
   return wrap;
 }
 
+// The Board P&L as the pack draws it (board-pl.js): a coloured band over each
+// window, each window's figures in its colour, variances green or red by
+// whether they went the good way, the sheet's banding and the Cash EBITDA box.
+// The cells arrive formatted; this only lays them out. Type steps down to fit.
+function pl(b) {
+  const M = b.model;
+  const wrap = E('div', 'v-pl');
+  const t = E('table', 'bpl');
+  const thead = E('thead');
+  const g = E('tr'); g.append(E('th', 'lbl'));
+  M.groups.forEach((x) => {
+    if (x.sp) { g.append(E('th', 'spacer')); return; }
+    const th = E('th', 'grp g-' + x.g, x.label); th.colSpan = x.span; g.append(th);
+  });
+  const h = E('tr'); h.append(E('th', 'lbl'));
+  M.heads.forEach((x) => h.append(x.sp ? E('th', 'spacer')
+    : E('th', 'sub g-' + x.g + (x.first ? ' s' : '') + (x.last ? ' e' : ''), x.h)));
+  thead.append(g, h);
+  const body = E('tbody');
+  M.rows.forEach((r) => {
+    const tr = E('tr', ['r-' + r.k, r.band ? 'band' : '', r.boxTop ? 'bx-top' : '', r.boxBot ? 'bx-bot' : ''].filter(Boolean).join(' '));
+    tr.append(E('td', 'lbl' + (r.inBox ? ' bx s' : ''), r.label));
+    M.heads.forEach((x, i) => {
+      if (x.sp) { tr.append(E('td', 'spacer')); return; }
+      const c = r.cells[i];
+      const bx = r.inBox ? ' bx' + (x.first ? ' s' : '') + (x.last ? ' e' : '') : '';
+      tr.append(E('td', (c ? c.c : '') + bx, c ? c.t : ''));
+    });
+    body.append(tr);
+  });
+  t.append(thead, body);
+  wrap.append(t);
+  wrap.__draw = () => {
+    for (const k of [1.25, 1.15, 1.08, 1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.64]) {
+      wrap.style.fontSize = (12 * k) + 'px';
+      if (t.offsetWidth <= wrap.clientWidth + 1 && wrap.scrollHeight <= wrap.clientHeight + 1) break;
+    }
+  };
+  return wrap;
+}
+
 function block(b) {
+  if (b.type === 'pl') return pl(b);
   if (b.type === 'lanes') return lanes(b);
   if (b.type === 'kpis') return kpis(b);
   if (b.type === 'chart') return chart(b);
