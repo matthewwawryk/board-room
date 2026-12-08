@@ -567,8 +567,9 @@ function fitTable(b) {
   return wrap;
 }
 
-// A view with panels: true draws each table, chart and bridge in its own
-// bordered box, so every piece reads as its own thing (Matt, 8 Dec 2026).
+// Each table, chart and bridge sits in its own bordered box, so every piece
+// reads as its own thing (Matt, 8 Dec 2026). On for every view unless it says
+// panels: false. In a grid the cells are the boxes, so nothing inside is boxed.
 let PANELS = false;
 function block(b) {
   const node = blockInner(b);
@@ -604,6 +605,9 @@ function grid(b) {
   // Quadrants: rows share the height evenly.
   if (cols < b.items.length) { g.style.gridTemplateRows = 'repeat(' + Math.ceil(b.items.length / cols) + ', minmax(0, 1fr))'; g.classList.add('quad'); }
   const draws = [];
+  const boxed = PANELS;
+  if (boxed) g.classList.add('boxed');
+  PANELS = false;
   b.items.forEach((it) => {
     const c = E('div', 'v-cell');
     c.append(E('div', 'v-cell-t', it.title));
@@ -618,6 +622,7 @@ function grid(b) {
     if (it.sub) c.append(E('p', 'v-cell-s', it.sub));
     g.append(c);
   });
+  PANELS = boxed;
   g.__draw = () => draws.forEach((f) => f());
   return g;
 }
@@ -625,8 +630,8 @@ function grid(b) {
 // The slide body for a view. Returns the element; call el.__draw() once it is
 // on screen, because the charts size themselves to the room they are given.
 function renderView(view) {
-  const root = E('div', 'view layout-' + (view.layout || 'chart') + (view.panels ? ' panels' : ''));
-  PANELS = !!view.panels;
+  const root = E('div', 'view layout-' + (view.layout || 'chart') + (view.panels !== false ? ' panels' : ''));
+  PANELS = view.panels !== false;
   const draws = [];
   const main = E('div', 'v-main');
   let side = null;
@@ -639,7 +644,8 @@ function renderView(view) {
   if (side) {
     // kpis stay across the top; the chart and the bridge share the row below
     const row = E('div', 'v-row');
-    const chartNode = main.querySelector('.v-chart');
+    const ch = main.querySelector('.v-chart');
+    const chartNode = ch && (ch.closest('.v-panel') || ch);
     if (chartNode) row.append(chartNode);
     row.append(side);
     main.append(row);
@@ -647,7 +653,15 @@ function renderView(view) {
   PANELS = false;
   root.append(main);
   if (view.foot) root.append(E('p', 'v-foot', view.foot));
-  root.__draw = () => draws.forEach((f) => f());
+  // A dense slide whose boxes do not fit draws them tighter instead.
+  root.__draw = () => {
+    root.classList.remove('tight');
+    draws.forEach((f) => f());
+    if (root.classList.contains('panels') && main.scrollHeight > main.clientHeight + 1) {
+      root.classList.add('tight');
+      draws.forEach((f) => f());
+    }
+  };
   return root;
 }
 
