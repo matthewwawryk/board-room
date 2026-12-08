@@ -493,3 +493,35 @@ h1, h2, h3 { text-wrap: balance; }
 .view.tight .v-main { gap: 14px; }
 .view.tight .v-panel, .view.tight .v-grid.boxed .v-cell { padding: 8px 12px 10px; }
 .view.tight .v-panel .v-table th, .view.tight .v-panel .v-table td { padding-top: 2px; padding-bottom: 2px; }
+
+/* Unit economics, as the dashboard draws it (8 Dec 2026). Sizes in em so the
+   fit can step the whole table down together. */
+.v-ue-wrap { flex: 1; min-height: 0; overflow: hidden; }
+.v-ue { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v-ue th, .v-ue td { padding: 0.16em 0.6em; text-align: right; }
+.v-ue th { font-size: 0.8em; font-weight: 700; color: #535882; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid #c4bce8; }
+.v-ue .lbl { text-align: left; color: #3a3a38; padding-left: 2px; }
+.v-ue tr.cap > th { background: #2A2D7C; color: #fff; font-size: 0.8em; letter-spacing: .09em; text-align: center; border-bottom: none; padding: 0.35em 0.6em; }
+.v-ue thead tr.mon > th:nth-child(even), .v-ue tbody td:nth-child(even) { background: #f5f3fc; }
+.v-ue tr.blk > td { padding: 0.55em 0.6em 0.2em; background: #f2edfb; border-bottom: 1.5px solid #c4bce8; }
+.v-ue tr.blk > td.lbl { font-size: 0.8em; font-weight: 700; color: #2A2D7C; text-transform: uppercase; letter-spacing: .07em; }
+.v-ue tr.blk:first-child > td { padding-top: 0.25em; }
+.v-ue tr.blk.void > td { padding: 0.3em 0.6em 0; background: transparent; border-bottom: none; }
+.v-ue tr.hd > td { font-weight: 700; color: #1a1a18; border-top: 1px solid #efeee9; }
+.v-ue tr.blk + tr.hd > td { border-top: none; }
+.v-ue tr.sub > td { color: #4a4a48; font-size: 0.95em; }
+.v-ue tr.sub > td.lbl { color: #6b6a66; padding-left: 1.2em; font-weight: 500; }
+.v-ue th.tgt, .v-ue td.tgt { border-left: 2px solid #d14fe0; background: #fdf3fd !important; color: #9b2fa8; font-weight: 700; }
+.v-ue th.tgt span { font-weight: 600; color: #b062bd; }
+.v-ue th.eoy, .v-ue td.eoy { border-left: 1px dashed #e3a6ec; }
+.v-ue tr.per > td { color: #73726c; font-size: 0.92em; }
+.v-ue tr.per > td.lbl { color: #8b8a85; padding-left: 1.2em; }
+.v-ue tr.uv > td, .v-ue tr.uv > td.lbl { color: #3457b5; font-weight: 600; }
+.v-ue tr.ux > td, .v-ue tr.ux > td.lbl { color: #8a6d1f; }
+.v-ue tr.pc > td, .v-ue tr.pc > td.lbl { color: #0f8a4d; font-weight: 600; }
+.v-ue tr.pc.split > td { font-style: italic; font-weight: 500; }
+.v-ue tr.pc.split > td:not(.tgt) { color: #52a97b; }
+.v-ue tr.sep > td { padding-top: 0.4em; border-top: 1px dotted #d8d7d2; }
+.v-ue tr.tot > td { font-weight: 700; font-size: 1.08em; color: #1a1a18; border-top: 2px solid #2A2D7C; border-bottom: 2px solid #2A2D7C; background: #ece9f7; }
+.v-ue tr.tot > td:nth-child(even) { background: #e4dff4; }
+.v-ue tr:not(.flip) > td.neg { color: #c0392b; }

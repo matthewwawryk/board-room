@@ -717,13 +717,61 @@ function fitTable(b) {
   return wrap;
 }
 
+// The unit economics table, drawn as the dashboard draws it (Matt, 8 Dec
+// 2026): section bands, value per unit in blue, cost per unit in amber,
+// percentages in green, the plan targets set off in pink, the total shaded.
+// Cells arrive formatted; b.rows: { cls, label, cells: [{ t, neg }] }. Fits
+// like fitTable: the type steps down, then the oldest months give way.
+function ueTable(b) {
+  const wrap = E('div', 'v-fit v-ue-wrap');
+  const t = E('table', 'v-ue');
+  const thead = E('thead');
+  const cap = E('tr', 'cap'); const ct = E('th', '', b.caption || ''); ct.colSpan = b.cols.length + 1; cap.append(ct);
+  const mon = E('tr', 'mon'); mon.append(E('th', 'lbl'));
+  b.cols.forEach((c) => {
+    const th = E('th', c.tgt ? 'tgt' + (c.eoy ? ' eoy' : '') : '');
+    th.append(document.createTextNode(c.label));
+    if (c.sub) { th.append(E('br')); th.append(E('span', '', c.sub)); }
+    mon.append(th);
+  });
+  thead.append(cap, mon); t.append(thead);
+  const body = E('tbody');
+  b.rows.forEach((r) => {
+    const tr = E('tr', r.cls || '');
+    tr.append(E('td', 'lbl', r.label || ''));
+    b.cols.forEach((c, i) => {
+      const x = (r.cells || [])[i] || {};
+      tr.append(E('td', (c.tgt ? 'tgt' + (c.eoy ? ' eoy' : '') : '') + (x.neg ? ' neg' : ''), x.t || ''));
+    });
+    body.append(tr);
+  });
+  t.append(body); wrap.append(t);
+  const fits = () => wrap.scrollHeight <= wrap.clientHeight + 1 && t.scrollWidth <= wrap.clientWidth + 1;
+  const months = b.cols.filter((c) => !c.tgt).length;
+  const hide = (k) => t.querySelectorAll('tbody tr, tr.mon').forEach((tr) => {
+    [...tr.children].forEach((c, i) => { c.style.display = i >= 1 && i <= k ? 'none' : ''; });
+  });
+  wrap.__draw = () => {
+    const drop = Math.max(0, Math.min(b.drop || 0, months - 1));
+    for (let k = 0; k <= drop; k++) {
+      hide(k);
+      ct.colSpan = b.cols.length + 1 - k;
+      for (const px of [15, 14, 13.5, 13, 12.5, 12, 11.5, 11]) {
+        t.style.fontSize = px + 'px';
+        if (fits()) return;
+      }
+    }
+  };
+  return wrap;
+}
+
 // Each table, chart and bridge sits in its own bordered box, so every piece
 // reads as its own thing (Matt, 8 Dec 2026). On for every view unless it says
 // panels: false. In a grid the cells are the boxes, so nothing inside is boxed.
 let PANELS = false;
 function block(b) {
   const node = blockInner(b);
-  if (!PANELS || !/^(table|chart|bridge|hbars|pl)$/.test(b.type)) return node;
+  if (!PANELS || !/^(table|chart|bridge|hbars|pl|ue)$/.test(b.type)) return node;
   const p = E('div', 'v-panel');
   // A chart of fixed height keeps it; the box sizes to it.
   if (node.style.flex) p.style.flex = '0 0 auto';
@@ -741,6 +789,7 @@ function blockInner(b) {
   if (b.type === 'grid') return grid(b);
   if (b.type === 'bridge') return bridge(b);
   if (b.type === 'table') return b.fit ? fitTable(b) : table(b);
+  if (b.type === 'ue') return ueTable(b);
   if (b.type === 'notes') return notes(b);
   if (b.type === 'hbars') return hbars(b);
   if (b.type === 'text') return text(b);
