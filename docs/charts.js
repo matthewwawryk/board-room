@@ -120,7 +120,7 @@ function chart(b, opts) {
     const hasBar = b.series.some((s) => s.kind === 'bar');
     const ends = b.series.filter((s) => s.endLabel);
     const small = opts && opts.small;
-    const L = small ? 50 : 66, R = ends.length ? 104 : 14, T = 10, B = 28;
+    const L = small ? 50 : 66, R = ends.length ? 104 : 14, T = 10, B = b.x.some((l) => String(l).length > 9) && hasBar ? 38 : 28;
     const iw = W - L - R, ih = H - T - B;
 
     const vals = [];
@@ -156,7 +156,16 @@ function chart(b, opts) {
     b.x.forEach((lab, i) => {
       // every few months, and the last one if it has room of its own
       if (i % every && !(i === n - 1 && i - lastShown >= every * 0.75)) return;
-      svg.append(S('text', { x: x(i), y: H - 8, 'text-anchor': 'middle', class: 'ax' }, lab));
+      // A category name wider than its bar wraps onto two lines.
+      const roomy = String(lab).length * 6.6 <= (hasBar ? band : iw / Math.max(1, n - 1)) * every;
+      const words = String(lab).split(' ');
+      if (roomy || words.length < 2) {
+        svg.append(S('text', { x: x(i), y: H - 8, 'text-anchor': 'middle', class: 'ax' }, lab));
+      } else {
+        const cut = Math.ceil(words.length / 2);
+        svg.append(S('text', { x: x(i), y: H - 16, 'text-anchor': 'middle', class: 'ax sm' }, words.slice(0, cut).join(' ')));
+        svg.append(S('text', { x: x(i), y: H - 4, 'text-anchor': 'middle', class: 'ax sm' }, words.slice(cut).join(' ')));
+      }
     });
     // forecast marker
     const ff = b.forecastFrom;
@@ -216,8 +225,10 @@ function chart(b, opts) {
     });
     // value labels over single-series bar charts, when asked
     if (b.barLabels && bars.length === 1) {
+      // every bar when there is room, otherwise the first and the last
+      const all = band >= 44;
       bars[0].values.forEach((v, i) => {
-        if (v == null) return;
+        if (v == null || (!all && i !== 0 && i !== n - 1)) return;
         svg.append(S('text', { x: x(i), y: v >= 0 ? y(v) - 6 : y(v) + 15, 'text-anchor': 'middle', class: 'ax val' }, axisFmt(v, b.fmt)));
       });
     }

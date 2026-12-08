@@ -351,3 +351,8 @@ h1, h2, h3 { text-wrap: balance; }
 .v-tsec .tag.bad { background: #FBE6EA; color: #C2334D; }
 .content.wide .note { display: none; }
 .v-btrack i.n { background: #CDBDF0; }
+/* A table beside a chart keeps its natural height rather than stretching its rows. */
+.v-row > .v-table, .v-cell > .v-table { align-self: flex-start; }
+.v-hrow { grid-template-columns: minmax(120px, 34%) 1fr auto; }
+.v-hval { white-space: nowrap; min-width: 60px; }
+.v-svg .ax.sm { font-size: 11px; }
