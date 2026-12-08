@@ -271,6 +271,15 @@ async function main() {
     stage.replaceChildren(nodes[i]);
     // Charts measure the room they have, so they are drawn once on screen.
     if (nodes[i].__draw) { try { nodes[i].__draw(); } catch (_) {} nodes[i].__draw = null; }
+    // Long commentary steps its type down until it fits its box.
+    nodes[i].querySelectorAll('.note').forEach((n) => {
+      if (n.__fitted) return; n.__fitted = true;
+      const h = n.querySelector('.h'), lis = n.querySelectorAll('li');
+      for (let px = 17; px >= 12 && n.scrollHeight > n.clientHeight + 1; px -= 0.5) {
+        lis.forEach((li) => { li.style.fontSize = px + 'px'; li.style.marginBottom = Math.round(px * 0.5) + 'px'; });
+        if (h) h.style.fontSize = Math.max(17, px + 4) + 'px';
+      }
+    });
     $('count').textContent = (i + 1) + ' / ' + total;
     $('btn-prev').disabled = i === 0;
     $('btn-next').disabled = i === total - 1;
