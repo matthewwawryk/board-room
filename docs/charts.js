@@ -76,6 +76,19 @@ function niceStep(span, n) {
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
 }
 
+// Text on a filled bar: white on dark fills, ink on light ones.
+function onFill(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, bl = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * bl) > 140 ? COL.ink : '#fff';
+}
+// Every chart is labelled: the board reads the page, it does not hover.
+const LBL_PX = 6.4;   // rough width of one label character at 11px, bold
+function lblText(v, f) {
+  if (f === 'pct') return (Math.abs(v) < 0.1 && v !== 0 ? (v * 100).toFixed(1) : Math.round(v * 100)) + '%';
+  return axisFmt(v, f);
+}
+
 // ── blocks ───────────────────────────────────────────────────────────────────
 function kpis(b) {
   const row = E('div', 'v-kpis' + (b.stack ? ' stack' : ''));
@@ -123,11 +136,12 @@ function chart(b, opts) {
     const hasBar = b.series.some((s) => s.kind === 'bar');
     const ends = b.series.filter((s) => s.endLabel);
     const small = opts && opts.small;
-    const L = small ? 50 : 66, R = ends.length ? 104 : 14, T = 10, B = b.x.some((l) => String(l).length > 9) && hasBar ? 38 : 28;
+    const right = b.series.filter((s) => s.axis === 'right');
+    const L = small ? 50 : 66, R = ends.length ? 104 : right.length ? (small ? 50 : 60) : 14, T = 18, B = b.x.some((l) => String(l).length > 9) && hasBar ? 38 : 28;
     const iw = W - L - R, ih = H - T - B;
 
     const vals = [];
-    b.series.forEach((s) => (s.kind === 'band' ? s.upper.concat(s.lower) : s.values).forEach((v) => { if (v != null) vals.push(v); }));
+    b.series.filter((s) => s.axis !== 'right').forEach((s) => (s.kind === 'band' ? s.upper.concat(s.lower) : s.values).forEach((v) => { if (v != null) vals.push(v); }));
     if (b.ticks) b.ticks.values.forEach((v) => { if (v != null) vals.push(v); });
     const stacks = {};
     b.series.filter((s) => s.kind === 'bar' && s.stack).forEach((s) => {
@@ -143,6 +157,19 @@ function chart(b, opts) {
     if (hi !== 0) hi += pad;
     const step = niceStep(hi - lo, small ? 3 : 5);
     const y = (v) => T + ih * (hi - v) / (hi - lo);
+    // A second scale on the right for a series of a different size (EBITDA
+    // over revenue). Its line overlays the bars rather than sitting under them.
+    let y2 = y, lo2 = lo, hi2 = hi, step2 = step;
+    if (right.length) {
+      const rv = []; right.forEach((s) => s.values.forEach((v) => { if (v != null) rv.push(v); }));
+      lo2 = Math.min(...rv); hi2 = Math.max(...rv);
+      const sp = (hi2 - lo2) || Math.abs(hi2) * 0.2 || 1;
+      // Over bars the line keeps to the top half, clear of the bars' labels.
+      if (hasBar) { lo2 -= sp * 1.15; hi2 += sp * 0.15; } else { lo2 -= sp * 0.12; hi2 += sp * 0.12; }
+      step2 = niceStep(hi2 - lo2, small ? 3 : 4);
+      y2 = (v) => T + ih * (hi2 - v) / (hi2 - lo2);
+    }
+    const yOf = (s) => (s.axis === 'right' ? y2 : y);
     const band = iw / n;
     const x = hasBar ? (i) => L + band * (i + 0.5) : (i) => L + (n === 1 ? iw / 2 : iw * i / (n - 1));
 
@@ -152,6 +179,14 @@ function chart(b, opts) {
       const z = Math.abs(t) < step / 1e6;
       svg.append(S('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: z ? COL.zero : COL.grid, 'stroke-width': z ? 1.5 : 1 }));
       svg.append(S('text', { x: L - 10, y: y(t) + 4, 'text-anchor': 'end', class: 'ax' }, axisFmt(z ? 0 : t, b.fmt)));
+    }
+    if (right.length) {
+      const rc = lineColour(right[0].role);
+      for (let t = Math.ceil(lo2 / step2) * step2; t <= hi2 + 1e-9; t += step2) {
+        const z = Math.abs(t) < step2 / 1e6;
+        const tx = S('text', { x: W - R + 8, y: y2(t) + 4, class: 'ax' }, axisFmt(z ? 0 : t, b.fmt));
+        tx.style.fill = rc; svg.append(tx);
+      }
     }
     // months along the bottom, thinned to fit
     const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / (small ? 46 : 58)))));
@@ -184,9 +219,10 @@ function chart(b, opts) {
       svg.append(S('rect', { x: L, y: ty, width: iw, height: Math.max(0, T + ih - ty), fill: COL.bad, opacity: 0.06 }));
       svg.append(S('line', { x1: L, x2: W - R, y1: ty, y2: ty, stroke: COL.ink3, 'stroke-width': 1.4, 'stroke-dasharray': '6 4' }));
     }
-    const path = (arr) => {
+    const path = (arr, yf) => {
+      yf = yf || y;
       let d = '', on = false;
-      arr.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i) + ',' + y(v); on = true; });
+      arr.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i) + ',' + yf(v); on = true; });
       return d;
     };
     const caseIx = b.series.filter((s) => s.role === 'case');
@@ -210,6 +246,7 @@ function chart(b, opts) {
     const full = Math.min(slots.length > 1 ? 56 : 30, band * 0.7);
     const bw = full / slots.length;
     const base = {};
+    const barGeo = [];   // { i, cx, top, bottom, w, v, fill, stack }
     bars.forEach((s) => {
       const k = s.stack || ('#' + bars.indexOf(s));
       const off = -full / 2 + slots.indexOf(k) * bw;
@@ -221,20 +258,14 @@ function chart(b, opts) {
         if (s.stack) side[i] += v;
         const y0 = y(from), y1 = y(from + v);
         const tone = s.tones && s.tones[i];
+        const fill = tone ? roleColour(tone) : roleColour(s.role || 'actual');
+        barGeo.push({ i, s, cx: x(i) + off + bw / 2, top: Math.min(y0, y1), bottom: Math.max(y0, y1), w: bw, v, stack: s.stack,
+          fill: ff != null && i >= ff ? '#EEE6FA' : fill });
         svg.append(S('rect', { x: x(i) + off + (slots.length > 1 ? 1 : 0), y: Math.min(y0, y1), width: Math.max(1, bw - (slots.length > 1 ? 2 : 0)),
           height: Math.max(1, Math.abs(y1 - y0)), rx: s.stack ? 1.5 : 3,
           fill: tone ? roleColour(tone) : roleColour(s.role || 'actual'), opacity: ff != null && i >= ff ? 0.38 : 1 }));
       });
     });
-    // value labels over single-series bar charts, when asked
-    if (b.barLabels && bars.length === 1) {
-      // every bar when there is room, otherwise the first and the last
-      const all = band >= 44;
-      bars[0].values.forEach((v, i) => {
-        if (v == null || (!all && i !== 0 && i !== n - 1)) return;
-        svg.append(S('text', { x: x(i), y: v >= 0 ? y(v) - 6 : y(v) + 15, 'text-anchor': 'middle', class: 'ax val' }, axisFmt(v, b.fmt)));
-      });
-    }
     b.series.filter((s) => s.kind === 'line').forEach((s) => {
       const st = s.role === 'case' ? { stroke: COL.caseLine, 'stroke-width': 1.2 }
         : s.role === 'actual' ? { stroke: COL.actual, 'stroke-width': small ? 3 : 4 }
@@ -242,10 +273,14 @@ function chart(b, opts) {
         : s.role === 'upper' ? { stroke: COL.upper, 'stroke-width': 2.2, 'stroke-dasharray': '7 5' }
         : s.role === 'lower' ? { stroke: COL.lower, 'stroke-width': 2.2, 'stroke-dasharray': '7 5' }
         : { stroke: lineColour(s.role), 'stroke-width': 2.6 };
-      svg.append(S('path', Object.assign({ d: path(s.values), fill: 'none', 'stroke-linejoin': 'round' }, st)));
+      svg.append(S('path', Object.assign({ d: path(s.values, yOf(s)), fill: 'none', 'stroke-linejoin': 'round' }, st)));
       if (s.role === 'actual') {
         let li = -1; s.values.forEach((v, i) => { if (v != null) li = i; });
-        if (li >= 0) svg.append(S('circle', { cx: x(li), cy: y(s.values[li]), r: small ? 4 : 6, fill: COL.actual, stroke: '#fff', 'stroke-width': 2 }));
+        if (li >= 0) svg.append(S('circle', { cx: x(li), cy: yOf(s)(s.values[li]), r: small ? 4 : 6, fill: COL.actual, stroke: '#fff', 'stroke-width': 2 }));
+      }
+      // a dot on every labelled point, so a label always has something to sit on
+      if (s.role !== 'case' && s.role !== 'plan' && b.labels !== false) {
+        s.values.forEach((v, i) => { if (v != null) svg.append(S('circle', { cx: x(i), cy: yOf(s)(v), r: small ? 2.2 : 3, fill: st.stroke, stroke: '#fff', 'stroke-width': 1.2 })); });
       }
     });
     if (b.ticks) {
@@ -255,12 +290,109 @@ function chart(b, opts) {
         svg.append(S('line', { x1: x(i) - bw / 2, x2: x(i) + bw / 2, y1: y(v), y2: y(v), stroke: COL.ink, 'stroke-width': 3, 'stroke-linecap': 'round' }));
       });
     }
+    if (b.labels !== false) drawLabels();
+    function drawLabels() {
+      const fs = small ? 10 : 11;
+      const cw = LBL_PX * fs / 11;
+      const out = [];   // { x, y, text, fill, halo }
+      const put = (o) => out.push(o);
+      // Thin to fit: if labels would touch, keep every k-th, always the last.
+      const spacing = hasBar ? band : iw / Math.max(1, n - 1);
+      const keep = (texts, per) => {
+        const wmax = Math.max(0, ...texts.map((t) => (t ? t.length * cw + 6 : 0)));
+        const k = Math.max(1, Math.ceil(wmax / Math.max(1, per)));
+        return (i) => k === 1 || i === n - 1 || (i % k === 0 && n - 1 - i >= k * 0.75) || i === 0;
+      };
+      const lines = b.series.filter((s) => s.kind === 'line' && s.role !== 'case' && s.role !== 'plan');
+      const overlay = lines.length > 0;
+      // bars
+      const stacked = barGeo.some((g) => g.stack);
+      if (stacked) {
+        // the stack's total on top; each segment inside where it fits
+        const tot = {};
+        barGeo.forEach((g) => { const t = tot[g.i] || (tot[g.i] = { v: 0, top: Infinity, bottom: -Infinity, cx: g.cx }); t.v += g.v; t.top = Math.min(t.top, g.top); t.bottom = Math.max(t.bottom, g.bottom); });
+        const tl = Object.keys(tot).map((i) => lblText(tot[i].v, b.fmt));
+        const flat = Math.max(...tl.map((t) => t.length * cw + 4)) <= spacing + 2;
+        Object.keys(tot).forEach((i) => { const t = tot[i], tx = lblText(t.v, b.fmt);
+          if (flat) put({ x: t.cx, y: (t.v >= 0 ? t.top - 6 : t.bottom + fs + 3), text: tx, fill: COL.ink, anchor: 'middle' });
+          else put({ x: t.cx, y: t.v >= 0 ? t.top - 4 : t.bottom + 4, text: tx, fill: COL.ink, anchor: t.v >= 0 ? 'start' : 'end', rot: true }); });
+        barGeo.forEach((g) => {
+          const t = lblText(g.v, b.fmt);
+          if (g.bottom - g.top >= fs + 6 && t.length * (cw - 0.6) + 4 <= g.w) put({ x: g.cx, y: (g.top + g.bottom) / 2 + fs / 2 - 1, text: t, fill: onFill(g.fill), anchor: 'middle', size: fs - 1, plain: true });
+        });
+      } else if (barGeo.length) {
+        const per = slots.length > 1 ? bw : spacing;
+        const texts = barGeo.map((g) => lblText(g.v, b.fmt));
+        const wmax = Math.max(...texts.map((t) => t.length * cw + 4));
+        // Too narrow to sit flat over every bar: turn the labels on their side,
+        // inside the bar where it is tall enough, just above it where not.
+        if ((wmax > per + 2 || overlay) && bw >= fs) {
+          barGeo.forEach((g, k) => {
+            const t = texts[k], len = t.length * cw + 8, h = g.bottom - g.top;
+            const inside = h >= len;
+            // With a line over the bars, labels read up from the bar's foot.
+            const foot = overlay && inside;
+            const yy = foot ? (g.v >= 0 ? g.bottom - 5 : g.top + 5)
+              : g.v >= 0 ? (inside ? g.top + 5 : g.top - 4) : (inside ? g.bottom - 5 : g.bottom + 4);
+            const anchor = foot ? (g.v >= 0 ? 'start' : 'end')
+              : g.v >= 0 ? (inside ? 'end' : 'start') : (inside ? 'start' : 'end');
+            put({ x: g.cx, y: yy, text: t, rot: true, anchor, fill: inside ? onFill(g.fill) : COL.ink2, plain: inside, size: fs - (slots.length > 1 ? 1 : 0) });
+          });
+        } else barGeo.forEach((g, k) => {
+          if (!keep(texts, per)(g.i)) return;
+          const t = texts[k];
+          const tall = g.bottom - g.top >= fs + 8 && t.length * cw <= g.w + 4;
+          // with a line laid over the bars, bar labels go inside the bar top
+          if (overlay && tall) put({ x: g.cx, y: g.v >= 0 ? g.top + fs + 3 : g.bottom - 5, text: t, fill: onFill(g.fill), anchor: 'middle', plain: true, size: slots.length > 1 ? fs - 1 : fs });
+          else put({ x: g.cx, y: g.v >= 0 ? g.top - 6 : g.bottom + fs + 3, text: t, fill: COL.ink2, anchor: 'middle', size: slots.length > 1 ? fs - 1 : fs });
+        });
+      }
+      // lines: at each month the higher point's label goes above it, the
+      // lower one's below, so two lines never fight over the same space
+      // One line too tight to label flat: alternate above and below the line,
+      // which doubles the room each label has.
+      const ltexts = lines.flatMap((s) => s.values.map((v) => (v == null ? '' : lblText(v, b.fmt))));
+      const lw = Math.max(0, ...ltexts.map((t) => (t ? t.length * cw + 6 : 0)));
+      const stagger = lines.length === 1 && lw > spacing;
+      const ok = keep(ltexts, stagger ? spacing * 2 : spacing);
+      for (let i = 0; i < n; i++) {
+        if (!ok(i)) continue;
+        const pts = lines.filter((s) => s.values[i] != null).map((s) => ({ s, v: s.values[i], py: yOf(s)(s.values[i]) }))
+          .sort((p, q) => p.py - q.py);
+        pts.forEach((p, k) => {
+          let below = pts.length > 1 ? k === pts.length - 1 && k > 0 : p.py - T < fs + 8;
+          if (stagger) {
+            // above where the line peaks, below where it dips, else by turns
+            const pv = p.s.values[i - 1], nv = p.s.values[i + 1];
+            const up = (pv == null || p.v >= pv) && (nv == null || p.v >= nv);
+            const dn = (pv == null || p.v <= pv) && (nv == null || p.v <= nv);
+            below = up ? false : dn ? true : i % 2 === 1;
+            if (p.py - T < fs + 8) below = true;
+            if (T + ih - p.py < fs + 8) below = false;
+          }
+          const col = lineColour(p.s.role);
+          put({ x: x(i), y: below ? p.py + fs + 6 : p.py - 8, text: lblText(p.v, b.fmt), fill: col === COL.muted ? COL.ink2 : col, anchor: 'middle' });
+        });
+      }
+      // keep the outermost labels inside the plot
+      out.forEach((o) => {
+        if (o.rot) return;
+        const w = o.text.length * cw;
+        if (o.x - w / 2 < L - 6) o.x = L - 6 + w / 2;
+        if (o.x + w / 2 > W - R + 6) o.x = W - R + 6 - w / 2;
+        o.y = Math.max(fs, Math.min(H - B - 2, o.y));
+      });
+      out.forEach((o) => svg.append(S('text', { x: o.x, y: o.y, 'text-anchor': o.anchor, class: 'lbl', fill: o.fill,
+        'font-size': o.size || fs, stroke: o.plain ? null : '#fff', 'stroke-width': o.plain ? null : 3.5,
+        'paint-order': o.plain ? null : 'stroke', 'stroke-linejoin': 'round',
+        'dominant-baseline': o.rot ? 'central' : null, transform: o.rot ? 'rotate(-90 ' + o.x + ' ' + o.y + ')' : null }, o.text)));
+    }
     // labels at the right-hand end, pushed apart where they would touch
     const labs = ends.map((s) => {
       let li = -1; s.values.forEach((v, i) => { if (v != null) li = i; });
       const v = s.values[li];
       const text = s.endLabel === true ? fmt(v, b.fmt) + ' ' + s.name.toLowerCase() : s.endLabel;
-      return { y: y(v) + 4, text, cls: 'end r-' + s.role };
+      return { y: yOf(s)(v) + 4, text, cls: 'end r-' + s.role };
     }).sort((p, q) => p.y - q.y);
     for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 16) labs[i].y = labs[i - 1].y + 16;
     labs.forEach((l) => svg.append(S('text', { x: W - R + 10, y: l.y, class: l.cls }, l.text)));
@@ -334,6 +466,10 @@ function table(b) {
   const head = E('tr');
   head.append(E('th'));
   if (b.labelHead) head.firstChild.textContent = b.labelHead;
+  // Short row labels (months, stages) do not need the usual wide first column;
+  // the numbers get the room instead, so adjacent columns never run together.
+  const longest = Math.max(String(b.labelHead || '').length * 0.8, ...b.rows.map((r) => String(r.label || '').length + (r.sub ? r.sub.length + 3 : 0)));
+  if (longest <= 18 && b.cols.length >= 3) head.firstChild.style.width = '26%';
   // A column of little bars per row, the way the pack draws a merchant's months.
   if (b.spark) head.append(E('th', 'txt', b.spark));
   // A column of words is headed on the left, like its words; numbers on the right.
@@ -403,7 +539,17 @@ function hbars(b) {
       track.append(i);
     });
     const val = E('div', 'v-hval' + (it.tone ? ' ' + it.tone : ''), it.text != null ? it.text : fmt(it.value, b.fmt));
-    row.append(lab, track, val);
+    // A comparison under the bar: a thinner, paler bar for the earlier figure.
+    let bars = track;
+    if (it.prev != null) {
+      bars = E('div', 'v-hpair');
+      const pt = E('div', 'v-htrack prev');
+      const pi = E('i'); pi.style.width = (Math.max(0, it.prev) / max * 100) + '%'; pi.style.background = roleColour(b.prevRole || 'plan');
+      pt.append(pi);
+      bars.append(track, pt);
+      val.append(E('span', 'was', (b.prevLabel || 'was') + ' ' + fmt(it.prev, b.fmt)));
+    }
+    row.append(lab, bars, val);
     wrap.append(row);
   });
   if (b.legend) {

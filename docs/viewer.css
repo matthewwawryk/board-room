@@ -302,7 +302,8 @@ h1, h2, h3 { text-wrap: balance; }
 .v-table td.nil { color: #9AA3B5; }
 .v-table .last { border-left: 2px solid var(--hair); }
 .v-table tr.total { border-top: 2px solid var(--ink); }
-.v-table tr.total th, .v-table tr.total td { padding-top: 8px; font-size: 16px; font-weight: 800; }
+.v-table tr.total th, .v-table tr.total td { padding-top: 8px; font-weight: 800; }
+.v-table td.num { white-space: nowrap; padding-left: 14px; }
 .v-table tr.total td.last { color: #B4198A; }
 .v-table tr.muted th, .v-table tr.muted td { color: var(--ink-3); font-weight: 500; font-size: 13px; }
 
@@ -321,12 +322,13 @@ h1, h2, h3 { text-wrap: balance; }
 .layout-table .v-kpi .s { font-size: 13px; }
 .layout-table .v-table { font-size: 13px; }
 .layout-table .v-table th, .layout-table .v-table td { padding: 3px 8px; }
-.layout-table .v-table tr.total th, .layout-table .v-table tr.total td { font-size: 15px; padding-top: 6px; }
+.layout-table .v-table tr.total th, .layout-table .v-table tr.total td { padding-top: 6px; }
 .layout-table .v-sub { margin-bottom: 6px; }
 .layout-table .v-note p { font-size: 12px; line-height: 1.35; }
 .layout-table .v-foot { font-size: 12px; }
 
 .v-svg .ax.val { font-weight: 800; fill: var(--ink-2); }
+.v-svg .lbl { font-family: var(--font); font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
 .v-row { align-items: stretch; }
 .v-table td.txt { text-align: left; color: var(--ink-2); }
 .v-table tr.t-bad th.lab { color: #C2334D; }
@@ -334,8 +336,11 @@ h1, h2, h3 { text-wrap: balance; }
 
 .v-hbars { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .v-hrow { display: grid; grid-template-columns: minmax(120px, 34%) 1fr 92px; align-items: center; gap: 14px; min-height: 30px; }
-.v-hlab { font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-hlab { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.15; overflow-wrap: anywhere; }
 .v-hlab .sub { display: block; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.v-hpair { display: flex; flex-direction: column; gap: 3px; }
+.v-hpair .v-htrack.prev { height: 9px; background: none; }
+.v-hval .was { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
 .v-htrack { display: flex; height: 18px; background: var(--mist); border-radius: 4px; overflow: hidden; }
 .v-htrack i { display: block; height: 100%; }
 .v-hval { text-align: right; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -474,7 +479,7 @@ h1, h2, h3 { text-wrap: balance; }
 .v-grid.boxed.quad .v-cell { padding: 12px 16px 14px; }
 /* Bars in a panel give up their spare height rather than spill out. */
 .v-panel > .v-hbars { flex: 1 1 auto; min-height: 0; gap: 2px; }
-.v-panel > .v-hbars .v-hrow { flex: 1 1 0; min-height: 22px; max-height: 36px; }
+.v-panel > .v-hbars .v-hrow { flex: 1 0 auto; min-height: 22px; max-height: 52px; }
 /* A table's box never shrinks below the table. */
 .v-panel:has(> .v-table) { flex-shrink: 0; }
 /* Tight: a dense slide's boxes, when the roomy ones do not fit. */
