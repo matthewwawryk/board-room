@@ -556,7 +556,10 @@ function block(b) {
 
 function grid(b) {
   const g = E('div', 'v-grid');
-  g.style.gridTemplateColumns = 'repeat(' + b.items.length + ', 1fr)';
+  const cols = b.cols || b.items.length;
+  g.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+  // Quadrants: rows share the height evenly.
+  if (cols < b.items.length) { g.style.gridTemplateRows = 'repeat(' + Math.ceil(b.items.length / cols) + ', minmax(0, 1fr))'; g.classList.add('quad'); }
   const draws = [];
   b.items.forEach((it) => {
     const c = E('div', 'v-cell');

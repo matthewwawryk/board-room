@@ -445,3 +445,10 @@ h1, h2, h3 { text-wrap: balance; }
 .v-kpis.stack .v-kpi { min-width: 0; }
 .v-pl .bpl th, .v-pl .bpl td { padding-top: 0.12em; padding-bottom: 0.12em; }
 .v-pl .bpl tr.r-gap > td { height: 0.45em; }
+.v-grid.quad { gap: 18px 40px; }
+.v-grid.quad .v-cell { padding-top: 10px; gap: 6px; }
+.v-grid.quad .v-cell-t { font-size: 17px; }
+.v-grid.quad .v-row { gap: 20px; }
+.v-grid.quad .v-kpis.stack { width: 170px; }
+.v-grid.quad .v-chart { min-height: 0; }
+.v-grid.quad .v-bridge .v-brow { height: 26px; font-size: 13px; }
