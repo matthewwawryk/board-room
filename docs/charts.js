@@ -399,8 +399,10 @@ function hbars(b) {
 // Words: minutes, actions, founder updates. sections: [{ head, items }];
 // an item is a string or { text, sub: [strings], tag }.
 function text(b) {
-  const wrap = E('div', 'v-text' + (b.columns ? ' cols' : ''));
-  if (b.columns) wrap.style.columnCount = b.columns;
+  // grid: one section per column, side by side, type sized to fill the page
+  const wrap = E('div', 'v-text' + (b.grid ? ' grid' : b.columns ? ' cols' : ''));
+  if (b.grid) wrap.style.gridTemplateColumns = 'repeat(' + b.sections.length + ', 1fr)';
+  else if (b.columns) wrap.style.columnCount = b.columns;
   b.sections.forEach((sec) => {
     const d = E('div', 'v-tsec');
     if (sec.head) d.append(E('h4', null, sec.head));
@@ -419,6 +421,14 @@ function text(b) {
     }
     wrap.append(d);
   });
+  if (b.grid) {
+    wrap.__draw = () => {
+      for (const k of [1.7, 1.55, 1.4, 1.3, 1.2, 1.1, 1, 0.92, 0.85, 0.78]) {
+        wrap.style.fontSize = (16 * k) + 'px';
+        if (wrap.scrollHeight <= wrap.clientHeight + 1) break;
+      }
+    };
+  }
   return wrap;
 }
 
@@ -438,7 +448,41 @@ function row(b) {
   return r;
 }
 
+// Columns by status, each headed by its count in the status colour, its
+// items beneath: { items: [{ head, tone, sub, items: [{ text, meta, sub }] }] }.
+// tone: prog, open, done, bad. Type steps down until every column fits.
+function lanes(b) {
+  const wrap = E('div', 'v-lanes');
+  wrap.style.gridTemplateColumns = 'repeat(' + b.items.length + ', 1fr)';
+  b.items.forEach((ln) => {
+    const col = E('div', 'v-lane ' + (ln.tone || ''));
+    const head = E('div', 'v-lane-h');
+    head.append(E('span', 'pill', ln.head), E('b', null, String(ln.items.length)));
+    if (ln.sub) head.append(E('span', 's', ln.sub));
+    col.append(head);
+    const ul = E('ul');
+    ln.items.forEach((it) => {
+      const li = E('li');
+      li.append(E('p', 't', it.text));
+      if (it.meta) li.append(E('p', 'm', it.meta));
+      (it.sub || []).forEach((x) => li.append(E('p', 'x', x)));
+      ul.append(li);
+    });
+    if (!ln.items.length) ul.append(E('li', 'none', 'None'));
+    col.append(ul);
+    wrap.append(col);
+  });
+  wrap.__draw = () => {
+    for (const k of [1, 0.94, 0.88, 0.82, 0.76, 0.7]) {
+      wrap.style.fontSize = (16 * k) + 'px';
+      if (wrap.scrollHeight <= wrap.clientHeight + 1) break;
+    }
+  };
+  return wrap;
+}
+
 function block(b) {
+  if (b.type === 'lanes') return lanes(b);
   if (b.type === 'kpis') return kpis(b);
   if (b.type === 'chart') return chart(b);
   if (b.type === 'grid') return grid(b);
