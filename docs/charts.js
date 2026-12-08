@@ -299,7 +299,7 @@ function chart(b, opts) {
 
 // A horizontal walk from plan to actual: anchors from zero, steps floating.
 function bridge(b) {
-  const wrap = E('div', 'v-bridge' + (b.wide ? ' wide' : ''));
+  const wrap = E('div', 'v-bridge' + (b.wide ? ' wide' : '') + (b.big ? ' big' : ''));
   if (b.title) wrap.append(E('div', 'v-sub', b.title));
   const rows = [Object.assign({ anchor: true }, b.start)].concat(b.steps, [Object.assign({ anchor: true }, b.end)]);
   let run = 0;
@@ -320,7 +320,9 @@ function bridge(b) {
     bar.style.width = Math.max(0.6, Math.abs(q - p) / (hi - lo) * 100) + '%';
     const zero = E('b'); zero.style.left = ((0 - lo) / (hi - lo) * 100) + '%';
     track.append(zero, bar);
-    row.append(E('div', 'v-blab', r.label), val, track);
+    const lab = E('div', 'v-blab', r.label);
+    if (r.note) lab.append(E('span', 'v-bnote', r.note));
+    row.append(lab, val, track);
     row.title = r.label + ': ' + fmt(r.value, b.fmt);
     wrap.append(row);
   });
@@ -374,7 +376,7 @@ function table(b) {
 }
 
 function notes(b) {
-  const d = E('div', 'v-notes');
+  const d = E('div', 'v-notes' + (b.large ? ' large' : ''));
   if (b.label) d.append(E('div', 'v-sub', b.label));
   const g = E('div', 'v-notes-g');
   g.style.gridTemplateColumns = 'repeat(' + b.items.length + ', 1fr)';

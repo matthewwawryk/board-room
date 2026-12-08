@@ -456,3 +456,8 @@ h1, h2, h3 { text-wrap: balance; }
 .v-fit > .v-table { width: 100%; table-layout: auto; }
 .v-fit > .v-table th, .v-fit > .v-table td, .v-fit > .v-table tr.total th, .v-fit > .v-table tr.total td { font-size: inherit; }
 .v-fit > .v-table td.num, .v-fit > .v-table thead th { white-space: nowrap; }
+.v-notes.large .v-note b { font-size: 16px; }
+.v-notes.large .v-note p { font-size: 15px; line-height: 1.45; }
+.v-bridge.big .v-brow { grid-template-columns: 420px 90px 1fr; height: 46px; font-size: 18px; gap: 18px; }
+.v-bridge.big .v-sub { margin-bottom: 8px; }
+.v-bnote { font-weight: 500; color: var(--ink-3); margin-left: 10px; font-size: 0.85em; }
